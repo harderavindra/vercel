@@ -1,4 +1,6 @@
-// Campaigns v2 notifications (ported from mh-camp store.tsx perform(): who is mailed per WORKFLOW step).
+// Campaigns v2 notifications.
+//   In-app: everyone WORKFLOW[step].mail names (ported from mh-camp store.tsx perform()).
+//   Email:  one message per step with To / CC, from MAIL_ALERTS below (the client's alert list).
 //
 // Switched OFF by default. Environment flags:
 //   NOTIFY_V2_ENABLED=true   store in-app notifications (NotificationV2)
@@ -9,7 +11,7 @@
 import User from '../models/User.js';
 import NotificationV2 from '../models/NotificationV2.js';
 import { sendEmail } from './emailService.js';
-import { WORKFLOW, AGENCY, HANDED_TO, ROLE, fmtMonth } from '../constants/campaignV2Workflow.js';
+import { WORKFLOW, AGENCY, HANDED_TO, ROLE, fmtMonth, campaignStates } from '../constants/campaignV2Workflow.js';
 
 export const notificationsEnabled = () => process.env.NOTIFY_V2_ENABLED === 'true';
 export const mailEnabled = () => notificationsEnabled() && process.env.MAIL_V2_ENABLED === 'true';
@@ -29,13 +31,12 @@ const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const campaignLabel = (c) => `${c.title} (${c.zone} · ${fmtMonth(c.month)})`;
 
 /**
- * WORKFLOW[action].mail → active users:
+ * Role refs → active users:
  *   zonal_marketing_manager: that role AND zone == campaign.zone
  *   other live roles (brand_manager, marketing_manager, admin, master_admin): every active user with the role
  *   AGENCY: campaign.agency   HANDED_TO: campaign.handedTo
  */
-export const resolveRecipients = async (campaign, workflowKey) => {
-  const refs = WORKFLOW[workflowKey]?.mail || [];
+const usersFor = async (campaign, refs) => {
   if (!refs.length) return [];
   const or = [];
   const roles = refs.filter((r) => r !== AGENCY && r !== HANDED_TO && r !== ROLE.ZMM);
@@ -49,57 +50,116 @@ export const resolveRecipients = async (campaign, workflowKey) => {
   return User.find({ $or: or, ...ACTIVE }, 'email firstName lastName role').lean();
 };
 
-/** Text like the prototype's mail body. */
+/** Who gets the in-app notification for a step. */
+export const resolveRecipients = (campaign, workflowKey) => usersFor(campaign, WORKFLOW[workflowKey]?.mail || []);
+
+/** Text of the in-app notification (like the prototype's mail body). */
 export const buildBody = (campaign, event, actor, note, remark) => {
   const who = [actor?.name, actor?.role && `(${ROLE_LABEL[actor.role] || actor.role})`].filter(Boolean).join(' ');
   return `${who} — ${event.toLowerCase()}${note ? ` (${note})` : ''} for campaign ${campaignLabel(campaign)}, ${campaign.offers?.length || 0} offer(s).`
     + (remark ? ` Remark: "${remark}"` : '');
 };
 
-const emailHtml = (campaign, event, body, link) => `
+// ---------- Email alerts ----------
+// Who a name in To / CC means:
+//   BM, MSM (Marketing Services Manager = marketing_manager): every active user with the role
+//   ZMM: the active zonal managers of the campaign's zone
+//   AGENCY: campaign.agency   HANDED_TO: campaign.handedTo
+const BM = ROLE.BM;
+const ZMM = ROLE.ZMM;
+const MSM = ROLE.MM;
+
+// Keyed by WORKFLOW step. Steps without a row (agency status change) send no email.
+// perState: the step is decided one state at a time, so the email names only that state (and any remark).
+export const MAIL_ALERTS = {
+  submit:         { title: 'Campaign Submitted', line: 'A Campaign has been Submitted.', status: 'Created', to: [BM], cc: [ZMM, MSM] },
+  rejectOffers:   { title: 'Offers Rejected', line: 'Offers have been Rejected.', status: 'Rejected', to: [ZMM, MSM], cc: [BM], perState: true },
+  approveOffers:  { title: 'Offers Approved', line: 'Offers have been Approved.', status: 'Approved', to: [ZMM, MSM], cc: [BM], perState: true },
+  assign:         { title: 'Offers Assigned', line: 'Offers have been Assigned.', status: 'Assigned', to: [AGENCY], cc: [BM, ZMM, MSM] },
+  uploadContent:  { title: 'Artwork Uploaded', line: 'Artwork has been Uploaded.', status: 'Artwork uploaded', to: [ZMM, MSM], cc: [BM, AGENCY] },
+  rejectContent:  { title: 'Artwork Rejected', line: 'Artwork has been Rejected.', status: 'Artwork rejected', to: [AGENCY], cc: [BM, ZMM, MSM], perState: true },
+  approveContent: { title: 'Artwork Approved', line: 'Artwork has been Approved.', status: 'Artwork Approved', to: [AGENCY, MSM], cc: [BM, ZMM], perState: true },
+  submitLinks:    { title: 'Artwork Links Updated', line: 'Artwork links have been updated.', status: 'Artwork links updated', to: [MSM], cc: [AGENCY, BM, ZMM] },
+  assignSecond:   { title: 'Landing Page Shared and Campaign Completed', line: 'The Landing Page link has been shared and the Campaign is completed.', status: 'Landing Page shared', to: [HANDED_TO], cc: [MSM, BM] },
+};
+
+const emailHtml = ({ title, line }, rows, link) => `
   <div style="font-family: Arial, sans-serif; padding: 20px; background: #f9f9f9;">
     <div style="max-width: 600px; margin: auto; background: #ffffff; border-radius: 8px; padding: 24px;">
-      <h2 style="color: #333333; margin-top: 0;">${escapeHtml(event)}</h2>
-      <p style="color: #555555;">${escapeHtml(body)}</p>
+      <h2 style="color: #333333; margin-top: 0;">${escapeHtml(title)}</h2>
+      <p style="color: #555555;">${escapeHtml(line)} Here are the details:</p>
+      <table style="color: #333333; border-collapse: collapse;">
+        ${rows.map(([k, v]) => `<tr><td style="padding: 4px 16px 4px 0; color: #777777; vertical-align: top;">${escapeHtml(k)}:</td><td style="padding: 4px 0; font-weight: bold;">${escapeHtml(v)}</td></tr>`).join('')}
+      </table>
+      <p style="color: #555555;">Please login to adbee - Trucadence and view the details and take necessary action.</p>
       <div style="text-align: center; margin-top: 24px;">
         <a href="${escapeHtml(link)}" style="background: #ef4444; color: #ffffff; padding: 10px 20px; border-radius: 6px; text-decoration: none;">Open campaign</a>
       </div>
+      <p style="color: #999999; font-size: 12px; word-break: break-all;">${escapeHtml(link)}</p>
     </div>
   </div>`;
 
 /**
- * Notify everyone WORKFLOW[workflowKey].mail names about a step, except the actor.
+ * The email for one step, or null when the step has none or nobody can receive it.
+ * note is the state name for per-state decisions. Only builds the message; sends nothing.
+ */
+export const buildAlert = async (campaign, workflowKey, note = '', remark = '') => {
+  const alert = MAIL_ALERTS[workflowKey];
+  if (!alert) return null;
+  const emails = async (refs) => (await usersFor(campaign, refs)).map((u) => u.email).filter(Boolean);
+  let to = await emails(alert.to);
+  // someone named in both stays in To; with nobody in To, the CC people get it directly
+  let cc = (await emails(alert.cc)).filter((e) => !to.includes(e));
+  if (!to.length) [to, cc] = [cc, []];
+  if (!to.length) return null;
+
+  const rows = [
+    ['Campaign title', campaign.title],
+    ['Zone', campaign.zone],
+    // a per-state decision names that state; other steps list every state with offers
+    ['State', (alert.perState && note) || campaignStates(campaign).join(', ')],
+    ['Month', fmtMonth(campaign.month)],
+    ['Status', alert.status],
+  ];
+  if (alert.perState && remark) rows.push(['Remark', remark]);
+
+  const base = (process.env.FRONTEND_URL || 'https://www.adbee.in').replace(/\/$/, '');
+  return {
+    to,
+    cc,
+    subject: `${alert.title} – ${campaign.title}`,
+    html: emailHtml(alert, rows, `${base}/campaigns-v2/${campaign._id}`),
+  };
+};
+
+const storeInApp = async (campaign, workflowKey, actor, note, remark) => {
+  const event = WORKFLOW[workflowKey]?.event;
+  if (!event) return 0;
+  const recipients = (await resolveRecipients(campaign, workflowKey)).filter((u) => idOf(u) !== idOf(actor?.userId));
+  if (!recipients.length) return 0;
+  const body = buildBody(campaign, event, actor, note, remark);
+  await NotificationV2.insertMany(recipients.map((u) => ({ user: u._id, campaign: campaign._id, event, body })));
+  return recipients.length;
+};
+
+/**
+ * Tell people about a step: in-app notifications (except to the actor), then the alert email.
  * campaign: the UPDATED campaign. actor: req.user ({ userId, role, name }).
- * Returns { notified, emailed } for logging/tests.
+ * Returns { notified, emailed } for logging/tests; emailed counts the addresses in To and CC.
  */
 export const notifyCampaignV2 = async (campaign, workflowKey, actor, note = '', remark = '') => {
   if (!notificationsEnabled()) return { notified: 0, emailed: 0, skipped: 'NOTIFY_V2_ENABLED is not true' };
+  let notified = 0;
   try {
-    const event = WORKFLOW[workflowKey]?.event;
-    if (!event) return { notified: 0, emailed: 0 };
-    const recipients = (await resolveRecipients(campaign, workflowKey)).filter((u) => idOf(u) !== idOf(actor?.userId));
-    if (!recipients.length) return { notified: 0, emailed: 0 };
-
-    const body = buildBody(campaign, event, actor, note, remark);
-    await NotificationV2.insertMany(recipients.map((u) => ({ user: u._id, campaign: campaign._id, event, body })));
-
-    let emailed = 0;
-    if (mailEnabled()) {
-      const base = (process.env.FRONTEND_URL || 'https://www.adbee.in').replace(/\/$/, '');
-      const link = `${base}/campaigns-v2/${campaign._id}`;
-      const subject = `[Campaign] ${event} – ${campaign.title}`;
-      const html = emailHtml(campaign, event, `${body}`, link);
-      // sendEmail has no BCC option, so each recipient gets their own copy (addresses stay private)
-      const results = await Promise.allSettled(
-        recipients.filter((u) => u.email).map((u) => sendEmail({ to: u.email, subject, html }))
-      );
-      results.forEach((r) => { if (r.status === 'rejected') console.error('Campaign v2 email failed:', r.reason?.message || r.reason); });
-      emailed = results.filter((r) => r.status === 'fulfilled').length;
-    }
-    return { notified: recipients.length, emailed };
+    notified = await storeInApp(campaign, workflowKey, actor, note, remark);
+    if (!mailEnabled()) return { notified, emailed: 0 };
+    const message = await buildAlert(campaign, workflowKey, note, remark);
+    if (!message) return { notified, emailed: 0 };
+    const result = await sendEmail(message);
+    return { notified, emailed: result?.paused ? 0 : message.to.length + message.cc.length };
   } catch (error) {
     console.error('Campaign v2 notification failed:', error);
-    return { notified: 0, emailed: 0, error: error.message };
+    return { notified, emailed: 0, error: error.message };
   }
 };
 

@@ -13,15 +13,17 @@ const transporter = nodemailer.createTransport({
 // EMAIL_PAUSED=true → no email is sent (every caller keeps working); remove it or set false to send again.
 export const emailPaused = () => process.env.EMAIL_PAUSED === 'true';
 
-export const sendEmail = async ({ to, subject, html }) => {
+export const sendEmail = async ({ to, cc, subject, html }) => {
   if (emailPaused()) {
-    const count = Array.isArray(to) ? to.length : String(to || '').split(',').filter(Boolean).length;
+    const size = (v) => (Array.isArray(v) ? v.length : String(v || '').split(',').filter(Boolean).length);
+    const count = size(to) + size(cc);
     console.log(`[email paused] not sent: "${subject}" to ${count} recipient(s)`);
     return { paused: true, accepted: [], rejected: [] };
   }
   const mailOptions = {
     from: process.env.EMAIL_USER,
     to,                         // array or comma-separated string of emails
+    cc,                         // optional, same format as to
     subject,
     html,
   };
