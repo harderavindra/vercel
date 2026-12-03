@@ -156,7 +156,7 @@ export const notifyCampaignV2 = async (campaign, workflowKey, actor, note = '', 
     const message = await buildAlert(campaign, workflowKey, note, remark);
     if (!message) return { notified, emailed: 0 };
     const result = await sendEmail(message);
-    return { notified, emailed: result?.paused ? 0 : message.to.length + message.cc.length };
+    return { notified, emailed: result?.paused || result?.failed ? 0 : message.to.length + message.cc.length };
   } catch (error) {
     console.error('Campaign v2 notification failed:', error);
     return { notified, emailed: 0, error: error.message };

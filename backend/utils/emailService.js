@@ -28,5 +28,12 @@ export const sendEmail = async ({ to, cc, subject, html }) => {
     html,
   };
 
-  return transporter.sendMail(mailOptions);
+  // A mail problem (e.g. Gmail refusing the login) is logged, never thrown: callers save their data
+  // and answer the user whether or not the email goes out.
+  try {
+    return await transporter.sendMail(mailOptions);
+  } catch (error) {
+    console.error(`[email failed] "${subject}": ${error.message}`);
+    return { failed: true, error: error.message, accepted: [], rejected: [] };
+  }
 };
