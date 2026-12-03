@@ -12,7 +12,7 @@ import {
   createModel, renameModel, deleteModel, setModelHpSegments,
 } from '../controllers/catalogController.js';
 import { getFeatures, createFeature, updateFeatureText, deleteFeature } from '../controllers/featureController.js';
-import { emailPaused } from '../utils/emailService.js';
+import { emailPaused, checkEmailLogin } from '../utils/emailService.js';
 
 const router = express.Router();
 
@@ -23,9 +23,10 @@ router.get('/health', (req, res) => {
   res.json({ ok: true });
 });
 
-// Admin: whether app emails are paused (EMAIL_PAUSED env var), for the dashboard banner
-router.get('/email-status', requireRole(...ADMIN_ROLES), (req, res) => {
-  res.json({ paused: emailPaused() });
+// Admin: email status for the dashboard banner: paused (EMAIL_PAUSED env var), else whether Gmail accepts the login
+router.get('/email-status', requireRole(...ADMIN_ROLES), async (req, res) => {
+  if (emailPaused()) return res.json({ paused: true });
+  res.json({ paused: false, login: await checkEmailLogin() });
 });
 
 // Settings lists (hpSegments, offerTypes, agencyStatuses)
