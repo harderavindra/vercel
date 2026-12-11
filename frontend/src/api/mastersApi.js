@@ -147,6 +147,12 @@ export const setModelHpSegments = async (id, hpSegments) => {
   return response.data;
 };
 
+// The model's exact HP (15–75); null clears it
+export const setModelExactHp = async (id, hp) => {
+  const response = await axios.put(`${API_baseURL}/models/${id}/exact-hp`, { hp }, { withCredentials: true });
+  return response.data;
+};
+
 // ---- Offer Features (per model; text is { [languageCode]: string }) ----
 export const getFeatures = async (modelId) => {
   const response = await axios.get(`${API_baseURL}/features`, { params: { model: modelId }, withCredentials: true });

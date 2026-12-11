@@ -95,6 +95,17 @@ export const MAX_FEATURES = 3;
 export const PRICE_TYPES = ["On Road", "Ex-Showroom"];
 export const MIN_PRICE_DIGITS = 6;
 export const MAX_PRICE_DIGITS = 9;
+// Offer types whose offer price is required (same as backend PRICE_REQUIRED_TYPES); others may leave it blank
+export const PRICE_REQUIRED_TYPES = ["Special Combo Offer", "Special Price Offer"];
+export const priceRequired = (type) => PRICE_REQUIRED_TYPES.includes(type);
+// A model's exact HP (Masters → Brand & Model)
+export const MODEL_HP_MIN = 15;
+export const MODEL_HP_MAX = 75;
+/** This month as YYYY-MM (local time); campaigns cannot be for an earlier month. */
+export const currentMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
 export const validPrice = (v) => new RegExp(`^[1-9]\\d{${MIN_PRICE_DIGITS - 1},${MAX_PRICE_DIGITS - 1}}$`).test(String(v));
 
 /** Roles that see Campaigns v2 pages (same list as the route in App.jsx). */

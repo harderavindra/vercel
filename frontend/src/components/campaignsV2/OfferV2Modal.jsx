@@ -4,7 +4,7 @@ import Modal from "./Modal";
 import Button from "../common/Button";
 import { addOffer, updateOffer } from "../../api/campaignsV2Api";
 import { getCatalog, getFeatures, getSettings, getZones, getLanguages } from "../../api/mastersApi";
-import { MAX_ITEMS, MAX_FEATURES, MIN_PRICE_DIGITS, MAX_PRICE_DIGITS, fmtINR, fmtMonth, validPrice, PRICE_TYPES } from "../../utils/campaignV2Flow";
+import { MAX_ITEMS, MAX_FEATURES, MIN_PRICE_DIGITS, MAX_PRICE_DIGITS, fmtINR, fmtMonth, validPrice, PRICE_TYPES, priceRequired } from "../../utils/campaignV2Flow";
 
 const inputStyle = "border rounded-md px-3 py-2 focus:border-blue-300 focus:outline-0 w-full bg-white disabled:bg-gray-100";
 const blankItem = () => ({ brand: "", model: "", hp: "", type: "", offerPrice: "", priceType: "", features: [], details: "" });
@@ -40,7 +40,8 @@ const validate = (d) => {
     else if (d.items.some((o, j) => j !== i && o.model === it.model)) e[k("model")] = "This model is already in another brand section";
     if (!it.hp) e[k("hp")] = "HP is required";
     if (!it.type) e[k("type")] = "Offer type is required";
-    if (it.offerPrice && !validPrice(it.offerPrice)) e[k("offerPrice")] = `Enter ${MIN_PRICE_DIGITS}–${MAX_PRICE_DIGITS} digits (₹1,00,000 or more)`;
+    if (!it.offerPrice && priceRequired(it.type)) e[k("offerPrice")] = `Offer price is required for a ${it.type}`;
+    else if (it.offerPrice && !validPrice(it.offerPrice)) e[k("offerPrice")] = `Enter ${MIN_PRICE_DIGITS}–${MAX_PRICE_DIGITS} digits (₹1,00,000 or more)`;
     if (it.offerPrice && !it.priceType) e[k("priceType")] = "Choose On Road or Ex-Showroom";
     if (it.features.length < 1 || it.features.length > MAX_FEATURES) e[k("features")] = `Select 1 to ${MAX_FEATURES} features`;
     if (!it.details.trim()) e[k("details")] = "Offer details are required";
@@ -194,7 +195,7 @@ const OfferV2Modal = ({ campaign, offer, readOnly = false, onClose, onSaved }) =
     const key = `items.${i}.${field}`;
     return (
       <label className="flex flex-col gap-1">
-        <Label>{label}</Label>
+        <Label required={priceRequired(d.items[i].type)}>{label}</Label>
         <input
           inputMode="numeric"
           disabled={readOnly}
@@ -306,7 +307,7 @@ const OfferV2Modal = ({ campaign, offer, readOnly = false, onClose, onSaved }) =
                     <Label required>Model</Label>
                     <select disabled={readOnly || !it.brand} className={`${inputStyle} ${errClass(k("model"))}`} value={it.model} onChange={(e) => setModel(i, e.target.value)}>
                       <option value="">{it.brand ? "Select" : "Select a brand first"}</option>
-                      {(brand?.models || []).filter((m) => m._id !== otherModel).map((m) => <option key={m._id} value={m._id}>{m.name}</option>)}
+                      {(brand?.models || []).filter((m) => m._id !== otherModel).map((m) => <option key={m._id} value={m._id}>{m.name}{m.hp ? ` (${m.hp} HP)` : ""}</option>)}
                     </select>
                     <FieldError k={k("model")} />
                   </label>

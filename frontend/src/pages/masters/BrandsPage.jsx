@@ -4,13 +4,14 @@ import { useAuth } from "../../context/auth-context";
 import { hasAccess } from "../../utils/permissions";
 import {
   getCatalog, createBrand, renameBrand, deleteBrand,
-  createModel, renameModel, deleteModel, setModelHpSegments, getSettings, importCatalog,
+  createModel, renameModel, deleteModel, setModelHpSegments, setModelExactHp, getSettings, importCatalog,
 } from "../../api/mastersApi";
 import Button from "../../components/common/Button";
 import ChipRow from "../../components/masters/ChipRow";
 import MastersTabs from "../../components/masters/MastersTabs";
 import RenameForm from "../../components/masters/RenameForm";
 import ModelHpForm from "../../components/masters/ModelHpForm";
+import ModelExactHpForm from "../../components/masters/ModelExactHpForm";
 
 const ADMIN_ROLES = ["admin", "master_admin"];
 
@@ -144,6 +145,12 @@ const BrandsPage = () => {
     if (ok) setNotice(`HP segments saved for ${model.name}.`);
   };
 
+  const handleSaveExactHp = async (hp) => {
+    setNotice("");
+    const ok = await run(() => setModelExactHp(model._id, hp), "Failed to save HP");
+    if (ok) setNotice(hp ? `HP saved for ${model.name}: ${hp} HP.` : `HP cleared for ${model.name}.`);
+  };
+
   const handleAddModel = (name) => {
     if (brand.models.some((m) => m.name.toLowerCase() === name.toLowerCase())) {
       setError(`"${name}" already exists for ${brand.name}`);
@@ -245,6 +252,15 @@ const BrandsPage = () => {
               {canEdit && model && (
                 <div className="flex flex-col gap-5">
                   <RenameForm key={model._id} current={model.name} busy={saving} onSave={handleRenameModel} onCancel={() => setModelId(null)} />
+                  <div className="border-t border-gray-200 pt-4">
+                    <ModelExactHpForm
+                      key={`${model._id}:${model.hp ?? ""}`}
+                      modelName={model.name}
+                      current={model.hp}
+                      busy={saving}
+                      onSave={handleSaveExactHp}
+                    />
+                  </div>
                   <div className="border-t border-gray-200 pt-4">
                     <ModelHpForm
                       key={`${model._id}:${(model.hpSegments || []).join("|")}`}

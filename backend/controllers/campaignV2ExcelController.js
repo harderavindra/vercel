@@ -62,7 +62,7 @@ export const downloadCampaignExcel = async (req, res) => {
         text(o.languages.map((code) => languages.get(code) || code).join(', ')),
         text(it.brandName),
         text(it.hp),
-        text(it.modelName),
+        text(it.modelHp ? `${it.modelName} (${it.modelHp} HP)` : it.modelName),
         detailsCell(featureList(it)),
         detailsCell(offerDetails(it)),
         link(o.creativeLink),

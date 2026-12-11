@@ -27,21 +27,21 @@ const handleError = (res, error, fallback) => {
 // How many Campaigns v2 offers use a brand or model (field = 'brand' | 'model')
 const offersUsing = (field, id) => CampaignV2.countDocuments({ [`offers.items.${field}`]: id });
 
-// GET /api/masters/catalog → [{ _id, name, category, brands: [{ _id, name, models: [{ _id, name, hpSegments }] }] }]
-// hpSegments: the model's HP segments ([] = not set, every segment allowed)
+// GET /api/masters/catalog → [{ _id, name, category, brands: [{ _id, name, models: [{ _id, name, hpSegments, hp }] }] }]
+// hpSegments: the model's HP segments ([] = not set, every segment allowed); hp: exact HP 15–75 or null
 export const getCatalog = async (req, res) => {
   try {
     const [products, brands, models] = await Promise.all([
       CatalogProduct.find({}, 'name').sort({ _id: 1 }).lean(),
       CatalogBrand.find({}, 'name product').sort({ _id: 1 }).lean(),
-      CatalogModel.find({}, 'name brand hpSegments').sort({ _id: 1 }).lean(),
+      CatalogModel.find({}, 'name brand hpSegments hp').sort({ _id: 1 }).lean(),
     ]);
 
     const modelsByBrand = new Map();
     for (const m of models) {
       const key = String(m.brand);
       if (!modelsByBrand.has(key)) modelsByBrand.set(key, []);
-      modelsByBrand.get(key).push({ _id: m._id, name: m.name, hpSegments: m.hpSegments || [] });
+      modelsByBrand.get(key).push({ _id: m._id, name: m.name, hpSegments: m.hpSegments || [], hp: m.hp ?? null });
     }
     const brandsByProduct = new Map();
     for (const b of brands) {
@@ -231,6 +231,25 @@ export const deleteModel = async (req, res) => {
     res.status(200).json({ message: 'Model deleted', _id: model._id });
   } catch (error) {
     handleError(res, error, 'Failed to delete model');
+  }
+};
+
+// PUT /api/masters/models/:id/exact-hp  body: { hp: 15–75 | null }  (null clears)
+// New offers snapshot it as modelHp; existing offers keep what they saved.
+export const setModelExactHp = async (req, res) => {
+  const raw = req.body?.hp;
+  const hp = raw === null || raw === '' || raw === undefined ? null : Number(raw);
+  if (hp !== null && !(Number.isInteger(hp) && hp >= 15 && hp <= 75)) {
+    return res.status(400).json({ message: 'HP must be a whole number from 15 to 75' });
+  }
+  try {
+    const model = await CatalogModel.findById(req.params.id);
+    if (!model) return res.status(404).json({ message: 'Model not found' });
+    model.hp = hp;
+    await model.save();
+    res.status(200).json({ _id: model._id, name: model.name, hp: model.hp });
+  } catch (error) {
+    handleError(res, error, 'Failed to save HP');
   }
 };
 

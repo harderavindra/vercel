@@ -6,7 +6,7 @@ import Zone from '../models/Zone.js';
 import { bucket } from '../config/storage.js';
 import { allocateSerials } from '../utils/allocateSerials.js';
 import {
-  ROLE, STATUS, STATUS_KEYS, API_ACTIONS, API_ACTION_KEYS, ZONE_SCOPED_ACTIONS, MONTH_PATTERN, canDo, offerCode, campaignStates,
+  ROLE, STATUS, STATUS_KEYS, API_ACTIONS, API_ACTION_KEYS, ZONE_SCOPED_ACTIONS, MONTH_PATTERN, canDo, offerCode, campaignStates, currentMonth,
 } from '../constants/campaignV2Workflow.js';
 import {
   HttpError, sendError, visibilityFilter, loadCampaign, assertZmmOfZone, addHistory, sameId, MM_ADMIN, ADMINS,
@@ -72,8 +72,10 @@ export const permissionsFor = (campaign, user) => {
   };
 };
 
+// A new / duplicated campaign, or a changed month, must be this month or later (India time)
 const validMonth = (month) => {
   if (!MONTH_PATTERN.test(month)) throw new HttpError(400, 'Month must be YYYY-MM');
+  if (month < currentMonth()) throw new HttpError(400, 'Choose this month or a later month (past months are not allowed)');
   return month;
 };
 
@@ -125,7 +127,7 @@ export const getCampaign = async (req, res) => {
   try {
     const campaign = await loadCampaign(req.params.id, req.user);
     await campaign.populate([
-      { path: 'createdBy agency handedTo history.by offers.artworkComments.by offers.artwork.uploadedBy', select: `${USER_FIELDS} profilePic` },
+      { path: 'createdBy agency handedTo history.by offers.artworkComments.by offers.artwork.uploadedBy offers.bmComment.by', select: `${USER_FIELDS} profilePic` },
       { path: 'approvals.$*.by contentApprovals.$*.by', select: USER_FIELDS },
       { path: 'offers.items.features', select: 'text order' },
     ]);
@@ -226,7 +228,7 @@ export const duplicateCampaign = async (req, res) => {
       delete copy._id;
       return {
         ...copy, serial, code: offerCode(user.zone, month, serial),
-        artwork: null, artworkComments: [], creativeLink: '', landingPage: '',
+        artwork: null, artworkComments: [], creativeLink: '', landingPage: '', bmComment: null,
       };
     });
 

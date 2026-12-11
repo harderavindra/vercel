@@ -77,6 +77,15 @@ export const MIN_PRICE_DIGITS = 6;
 export const MAX_PRICE_DIGITS = 9;
 // What the offer price is (required when an offer price is entered)
 export const PRICE_TYPES = ['On Road', 'Ex-Showroom'];
+// Offer types whose offer price is required (6–9 digits). Other types (Special Finance Offer,
+// Special Features Campaign) may leave it blank. Names as in Settings → Offer Types.
+export const PRICE_REQUIRED_TYPES = ['Special Combo Offer', 'Special Price Offer'];
+export const priceRequired = (type) => PRICE_REQUIRED_TYPES.includes(type);
+// A model's exact HP (Masters → Brand & Model), optional
+export const MODEL_HP_MIN = 15;
+export const MODEL_HP_MAX = 75;
+// Brand Manager comment on each offer (required for every offer of a state they decide)
+export const MAX_COMMENT_LENGTH = 1000;
 export const ARTWORK_TYPES = ['image/png', 'image/jpeg'];
 export const MAX_ARTWORK_MB = 10;
 
@@ -101,6 +110,10 @@ export const canDo = (action, campaign, user) => {
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 export const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** This month as YYYY-MM in India time (campaign months are Indian calendar months). */
+export const currentMonth = (now = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit' }).format(now).slice(0, 7);
 
 /** '2026-10' → 'OCT-26' */
 export const fmtMonth = (month) => {

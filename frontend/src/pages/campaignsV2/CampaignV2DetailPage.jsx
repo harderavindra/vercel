@@ -383,7 +383,7 @@ const CampaignV2DetailPage = () => {
                       <div className="flex flex-col gap-3">
                         {o.items.map((it, i) => (
                           <div key={i} className={i > 0 ? "border-t border-gray-200 pt-3" : ""}>
-                            <div><strong>{it.modelName}</strong> <span className="text-gray-500">{it.brandName} · {it.hp}</span></div>
+                            <div><strong>{it.modelName}</strong>{it.modelHp ? <span className="text-gray-700"> ({it.modelHp} HP)</span> : null} <span className="text-gray-500">{it.brandName} · {it.hp}</span></div>
                             <div>
                               {it.type}
                               {it.offerPrice && <> · <strong>{fmtINR(it.offerPrice)}</strong></>}
@@ -399,6 +399,11 @@ const CampaignV2DetailPage = () => {
                             )}
                           </div>
                         ))}
+                        {o.bmComment?.text && (
+                          <div className={`text-sm rounded-md px-3 py-2 border ${o.bmComment.decision === "rejected" ? "bg-red-50 border-red-200" : "bg-green-50 border-green-200"}`}>
+                            <span className="text-gray-500">Brand Manager comment{o.bmComment.by ? ` (${userName(o.bmComment.by)})` : ""}:</span> {o.bmComment.text}
+                          </div>
+                        )}
                       </div>
                     </td>
                     <td className="p-3">

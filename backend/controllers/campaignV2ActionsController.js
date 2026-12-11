@@ -9,6 +9,7 @@ import Setting from '../models/Setting.js';
 import User from '../models/User.js';
 import {
   WORKFLOW, STATUS, API_ACTIONS, API_ACTION_KEYS, ZONE_SCOPED_ACTIONS, roleAllowed, statusAfter, campaignStates,
+  MAX_COMMENT_LENGTH,
 } from '../constants/campaignV2Workflow.js';
 import {
   HttpError, sendError, loadCampaign, assertZmmOfZone, loadAgencyUsers, isUrl, isId,
@@ -38,14 +39,15 @@ const resubmitStates = (campaign, current) => {
 };
 
 // One state's decision; returns { approvals, state, remark, decision }
-const decideState = (campaign, user, current, body) => {
+// remarkToReject: a rejection needs the state remark (artwork). Offers have a comment per offer instead.
+const decideState = (campaign, user, current, body, { remarkToReject = true } = {}) => {
   const decision = clean(body?.decision);
   if (!['approved', 'rejected'].includes(decision)) throw new HttpError(400, 'decision must be "approved" or "rejected"');
   const state = clean(body?.state);
   const remark = clean(body?.remark);
   if (!campaignStates(campaign).includes(state)) throw new HttpError(400, `"${state}" has no offers in this campaign`);
   if (current[state]?.status !== 'pending') throw new HttpError(409, `${state} is not awaiting a decision`);
-  if (decision === 'rejected' && !remark) throw new HttpError(400, `A remark is required to reject ${state}`);
+  if (remarkToReject && decision === 'rejected' && !remark) throw new HttpError(400, `A remark is required to reject ${state}`);
   return { approvals: { ...current, [state]: { status: decision, remark, by: user.userId, at: new Date() } }, state, remark, decision };
 };
 
@@ -78,6 +80,27 @@ const requireDeclarations = (kind, states, accepted) => {
   if (missing.length) {
     throw new HttpError(400, `Confirm every point of the "${DECLARATIONS[kind].title}" for: ${missing.join(', ')}`, { missingDeclarations: missing });
   }
+};
+
+// Brand Manager: body.comments = { offerId: text }, required for every offer of the state being decided.
+// → $set paths (offers.$[cN].bmComment) + arrayFilters for the guarded update.
+const offerCommentUpdates = (campaign, user, state, decision, comments) => {
+  const offers = campaign.offers.filter((o) => o.state === state);
+  const text = (o) => clean(comments?.[String(o._id)]);
+  const missing = offers.filter((o) => !text(o));
+  if (missing.length) {
+    throw new HttpError(400, `Add a comment for every offer in ${state} (missing: ${missing.map((o) => o.code).join(', ')})`, { missingComments: missing.map((o) => String(o._id)) });
+  }
+  const long = offers.filter((o) => text(o).length > MAX_COMMENT_LENGTH);
+  if (long.length) throw new HttpError(400, `Comments can be up to ${MAX_COMMENT_LENGTH} characters (too long: ${long.map((o) => o.code).join(', ')})`);
+  const set = {};
+  const arrayFilters = [];
+  const at = new Date();
+  offers.forEach((o, i) => {
+    set[`offers.$[c${i}].bmComment`] = { text: text(o), decision, by: user.userId, at };
+    arrayFilters.push({ [`c${i}._id`]: o._id });
+  });
+  return { set, arrayFilters };
 };
 
 const requireAllLinks = (campaign, field, label) => {
@@ -138,14 +161,17 @@ const HANDLERS = {
     };
   },
 
-  // Brand Manager: approve or reject one state's offers
-  // Approving needs body.declaration = { accepted: [item ids] }; rejecting needs only the remark.
+  // Brand Manager: approve or reject one state's offers, with a comment on each of its offers
+  // (body.comments = { offerId: text }). Approving also needs body.declaration = { accepted: [item ids] };
+  // the state remark is optional.
   decideOffers(campaign, user, body) {
-    const r = decideState(campaign, user, mapToObject(campaign.approvals), body);
+    const r = decideState(campaign, user, mapToObject(campaign.approvals), body, { remarkToReject: false });
+    const comments = offerCommentUpdates(campaign, user, r.state, r.decision, body?.comments);
     const declare = approvalDeclaration('bm_review', r, body);
     return {
       declare,
-      set: { approvals: r.approvals },
+      set: { approvals: r.approvals, ...comments.set },
+      arrayFilters: comments.arrayFilters,
       workflowKey: r.decision === 'approved' ? 'approveOffers' : 'rejectOffers',
       to: statusAfter('offers', campaign, r.approvals),
       note: r.state,

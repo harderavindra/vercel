@@ -13,6 +13,7 @@ const ItemSchema = new mongoose.Schema(
     model: { type: ObjectId, ref: 'CatalogModel' }, // Campaigns v2 model list (campaign_models)
     brandName: { type: String, trim: true },
     modelName: { type: String, trim: true },
+    modelHp: { type: Number }, // snapshot of the model's exact HP (Masters → Brand & Model), if set
     hp: { type: String, trim: true },
     type: { type: String, trim: true }, // offer type (Settings → offerTypes)
     offerPrice: { type: Number, validate: { validator: (v) => v == null || validPrice(v), message: 'Offer price must be 6–9 digits' } },
@@ -53,6 +54,17 @@ const ArtworkCommentSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// The Brand Manager's comment on one offer, saved with their decision on its state
+const OfferCommentSchema = new mongoose.Schema(
+  {
+    text: { type: String, required: true, trim: true },
+    decision: { type: String, enum: ['approved', 'rejected'] },
+    by: { type: ObjectId, ref: 'User' },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const OfferSchema = new mongoose.Schema({
   serial: { type: Number, required: true }, // from the 'offerV2' counter; unique within the campaign (checked below)
   code: { type: String, trim: true },       // e.g. Z1-OCT26-00012, fixed when the offer is created
@@ -70,6 +82,7 @@ const OfferSchema = new mongoose.Schema({
   artworkComments: { type: [ArtworkCommentSchema], default: [] },
   creativeLink: { type: String, trim: true, default: '' },
   landingPage: { type: String, trim: true, default: '' },
+  bmComment: { type: OfferCommentSchema, default: null }, // latest Brand Manager comment
 });
 
 // Per-state decision (offers by the Brand Manager, content by the Zonal Manager)

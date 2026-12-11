@@ -9,7 +9,7 @@ import Setting from '../models/Setting.js';
 import CatalogBrand from '../models/CatalogBrand.js'; // Campaigns v2 brand/model list (not the old Master Data)
 import CatalogModel from '../models/CatalogModel.js';
 import OfferFeature from '../models/OfferFeature.js';
-import { ROLE, MAX_ITEMS, MAX_FEATURES, PRICE_TYPES, validPrice } from '../constants/campaignV2Workflow.js';
+import { ROLE, MAX_ITEMS, MAX_FEATURES, PRICE_TYPES, validPrice, priceRequired } from '../constants/campaignV2Workflow.js';
 
 export const ADMINS = [ROLE.ADMIN, ROLE.MASTER_ADMIN];
 export const MM_ADMIN = [ROLE.MM, ...ADMINS];
@@ -195,7 +195,7 @@ export const validateOffer = async (body, campaign) => {
     else if (model && modelsUsed.has(String(model._id))) err(`items.${i}.model`, `${model.name} is already in another brand section${n}`);
     else if (model) modelsUsed.add(String(model._id));
     if (brand) Object.assign(item, { brand: brand._id, brandName: brand.name });
-    if (model) Object.assign(item, { model: model._id, modelName: model.name });
+    if (model) Object.assign(item, { model: model._id, modelName: model.name, ...(model.hp ? { modelHp: model.hp } : {}) });
 
     if (!item.hp) err(`items.${i}.hp`, `HP is required${n}`);
     else if (hpSegments.length && !hpSegments.includes(item.hp)) err(`items.${i}.hp`, `HP "${item.hp}" is not in Settings${n}`);
@@ -207,10 +207,12 @@ export const validateOffer = async (body, campaign) => {
     if (!item.type) err(`items.${i}.type`, `Offer type is required${n}`);
     else if (offerTypes.length && !offerTypes.includes(item.type)) err(`items.${i}.type`, `Offer type "${item.type}" is not in Settings${n}`);
 
-    // Offer price is optional, but must be 6–9 digits when entered; then its price type is required
+    // Offer price: required for Special Combo / Special Price offers, optional for the others;
+    // 6–9 digits when entered, and then its price type is required
     const price = raw?.offerPrice;
     const hasPrice = !(price === undefined || price === null || price === '');
-    if (hasPrice && !validPrice(price)) err(`items.${i}.offerPrice`, `Offer price must be 6–9 digits${n}`);
+    if (!hasPrice && priceRequired(item.type)) err(`items.${i}.offerPrice`, `Offer price is required for a ${item.type}${n}`);
+    else if (hasPrice && !validPrice(price)) err(`items.${i}.offerPrice`, `Offer price must be 6–9 digits${n}`);
     else if (hasPrice) item.offerPrice = Number(price);
     const priceType = typeof raw?.priceType === 'string' ? raw.priceType.trim() : '';
     if (priceType && !PRICE_TYPES.includes(priceType)) err(`items.${i}.priceType`, `Price type must be ${PRICE_TYPES.join(' or ')}${n}`);

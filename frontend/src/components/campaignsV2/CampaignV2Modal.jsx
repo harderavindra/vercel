@@ -3,10 +3,9 @@ import Modal from "./Modal";
 import Button from "../common/Button";
 import { createCampaign, updateCampaign, duplicateCampaign } from "../../api/campaignsV2Api";
 import { getZones } from "../../api/mastersApi";
-import { ROLE } from "../../utils/campaignV2Flow";
+import { ROLE, currentMonth } from "../../utils/campaignV2Flow";
 
 const inputStyle = "border rounded-md border-gray-400 px-3 py-2 focus:border-blue-300 focus:outline-0 w-full";
-const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 const MODES = {
   create: { title: "New campaign", button: "Create campaign", busy: "Creating...", fail: "Could not create the campaign" },
@@ -23,7 +22,9 @@ const CampaignV2Modal = ({ user, mode = "create", campaign, onClose, onCreated }
   const isAdmin = mode === "create" && [ROLE.ADMIN, ROLE.MASTER_ADMIN].includes(user?.role);
   const [title, setTitle] = useState(mode === "duplicate" ? `Copy of ${campaign.title}` : campaign?.title || "");
   const [description, setDescription] = useState(campaign?.description || "");
-  const [month, setMonth] = useState(campaign?.month || thisMonth());
+  const [month, setMonth] = useState(mode === "edit" ? campaign.month : (campaign?.month > currentMonth() ? campaign.month : currentMonth()));
+  // this month or later; an existing campaign may keep its own (older) month unchanged
+  const pastMonth = month < currentMonth() && !(mode === "edit" && month === campaign.month);
   const [zone, setZone] = useState(mode === "edit" ? campaign.zone : isAdmin ? "" : user?.zone || "");
   const [zones, setZones] = useState([]);
   const [errors, setErrors] = useState({});
@@ -35,7 +36,7 @@ const CampaignV2Modal = ({ user, mode = "create", campaign, onClose, onCreated }
   }, [isAdmin]);
 
   const save = async () => {
-    const e = { title: !title.trim(), month: !/^\d{4}-\d{2}$/.test(month), zone: !zone };
+    const e = { title: !title.trim(), month: !/^\d{4}-\d{2}$/.test(month) || pastMonth, zone: !zone };
     setErrors(e);
     if (Object.values(e).some(Boolean)) return;
     setSaving(true);
@@ -93,10 +94,11 @@ const CampaignV2Modal = ({ user, mode = "create", campaign, onClose, onCreated }
           </label>
           <label className="flex flex-col gap-1 w-full">
             {label("Month", true)}
-            <input type="month" className={`${inputStyle} ${errors.month ? "border-red-500" : ""}`} value={month} onChange={(e) => setMonth(e.target.value)} />
+            <input type="month" min={currentMonth()} className={`${inputStyle} ${errors.month || pastMonth ? "border-red-500" : ""}`} value={month} onChange={(e) => setMonth(e.target.value)} />
+            {pastMonth && <span className="text-red-500 text-sm">Choose this month or a later month.</span>}
           </label>
         </div>
-        {Object.values(errors).some(Boolean) && <p className="text-red-500 text-sm">Title, zone and month are required.</p>}
+        {Object.values(errors).some(Boolean) && <p className="text-red-500 text-sm">Title, zone and month (this month or later) are required.</p>}
         {error && <p className="text-red-500 text-sm">{error}</p>}
       </div>
     </Modal>
