@@ -12,6 +12,7 @@ export const USER_TYPES = {
     AGENCY: "agency",
     BRAND_MANAGER: "brand_manager",
     MODERATOR: "moderator",
+    BRAND_TREASURY_VIEWER: "brand_treasury_viewer", // Brand Treasury only (view / download)
   };
   
   export const DESIGNATIONS = {

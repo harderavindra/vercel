@@ -14,6 +14,7 @@ import ProgressTracker from "../../components/campaignsV2/ProgressTracker";
 import OfferV2Modal from "../../components/campaignsV2/OfferV2Modal";
 import ArtworkCell from "../../components/campaignsV2/ArtworkCell";
 import ActionPanel from "../../components/campaignsV2/ActionPanel";
+import OfferStateDecision from "../../components/campaignsV2/OfferStateDecision";
 import CampaignV2Modal from "../../components/campaignsV2/CampaignV2Modal";
 import TrucadenceMark from "../../components/campaignsV2/TrucadenceMark";
 import { ROLE_LABELS, STATUS, fmtMonthLong, fmtINR, userName, eventStyle } from "../../utils/campaignV2Flow";
@@ -53,6 +54,7 @@ const CampaignV2DetailPage = () => {
   const { user } = useAuth();
   const [campModal, setCampModal] = useState(null); // "edit" | "duplicate"
   const [linkDrafts, setLinkDrafts] = useState({}); // offerId → { creativeLink?, landingPage? } typed but not saved
+  const [offerComments, setOfferComments] = useState({}); // offerId → Brand Manager comment typed, sent with the decision
   const [campaign, setCampaign] = useState(null);
   const [languages, setLanguages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -365,8 +367,10 @@ const CampaignV2DetailPage = () => {
                 </tr>
               </thead>
               <tbody>
-                {campaign.offers.map((o, i) => (
-                  <tr key={o._id} className="border-b border-gray-200 align-top">
+                {/* Grouped by state (numbering stays as added); the Brand Manager decides each state below its offers */}
+                {states.flatMap((s) => campaign.offers.map((o, i) => ({ o, i })).filter(({ o }) => o.state === s)).map(({ o, i }, k, rows) => (
+                  <React.Fragment key={o._id}>
+                  <tr className="border-b border-gray-200 align-top">
                     <td className="p-3 whitespace-nowrap">
                       <strong>{i + 1}</strong>
                       <div className="font-mono text-xs text-gray-600">{o.code}</div>
@@ -399,7 +403,19 @@ const CampaignV2DetailPage = () => {
                             )}
                           </div>
                         ))}
-                        {o.bmComment?.text && (
+                        {perms.actions?.includes("decideOffers") && approvals[o.state]?.status === "pending" ? (
+                          <label className="flex flex-col gap-1 text-sm">
+                            <span className="font-medium">Brand Manager comment <span className="text-red-500">*</span></span>
+                            <textarea
+                              rows={2}
+                              maxLength={1000}
+                              className={`border rounded-md px-3 py-2 bg-white focus:border-blue-300 focus:outline-0 ${(offerComments[o._id] || "").trim() ? "border-gray-400" : "border-amber-400"}`}
+                              placeholder={o.bmComment?.text ? `Previous comment: ${o.bmComment.text}` : "Comment on this offer (required to approve or reject)"}
+                              value={offerComments[o._id] || ""}
+                              onChange={(e) => setOfferComments((prev) => ({ ...prev, [o._id]: e.target.value }))}
+                            />
+                          </label>
+                        ) : o.bmComment?.text && (
                           <div className={`text-sm rounded-md px-3 py-2 border ${o.bmComment.decision === "rejected" ? "bg-red-50 border-red-200" : "bg-green-50 border-green-200"}`}>
                             <span className="text-gray-500">Brand Manager comment{o.bmComment.by ? ` (${userName(o.bmComment.by)})` : ""}:</span> {o.bmComment.text}
                           </div>
@@ -428,6 +444,14 @@ const CampaignV2DetailPage = () => {
                       </div>
                     </td>
                   </tr>
+                  {rows[k + 1]?.o.state !== o.state && perms.actions?.includes("decideOffers") && approvals[o.state]?.status === "pending" && (
+                    <tr className="border-b-2 border-gray-300">
+                      <td colSpan={8} className="p-3">
+                        <OfferStateDecision campaign={campaign} state={o.state} comments={offerComments} onChanged={onChanged} />
+                      </td>
+                    </tr>
+                  )}
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>

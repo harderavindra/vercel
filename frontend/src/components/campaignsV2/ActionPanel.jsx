@@ -14,25 +14,16 @@ const inputStyle = "border rounded-md border-gray-400 px-3 py-2 focus:border-blu
 
 const campaignStates = (c) => [...new Set(c.offers.map((o) => o.state))];
 
-// Per-state approval list. decidable: Approve / Reject for states awaiting a decision.
-//   offers (Brand Manager): a required comment on every offer of the state; the buttons turn on once all are filled.
-//   artwork (Zonal Manager): a remark, required to reject.
-const offerLabel = (o) => `${o.code} · ${o.items.map((it) => it.modelName).filter(Boolean).join(" + ")}`;
-
+// Per-state approval list. decidable: Approve / Reject (+ remark, required to reject) for states awaiting a decision.
+// Used for artwork (Zonal Manager); offers are decided in the offers table (OfferStateDecision).
 const StateList = ({ campaign, kind, decidable, busy, onDecide }) => {
   const approvals = (kind === "offers" ? campaign.approvals : campaign.contentApprovals) || {};
-  const perOffer = kind === "offers";
   const [remarks, setRemarks] = useState({});
-  const [comments, setComments] = useState({}); // { offerId: text }
   const [bad, setBad] = useState("");
-  const offersIn = (state) => campaign.offers.filter((o) => o.state === state);
-  const allCommented = (state) => offersIn(state).every((o) => (comments[o._id] || "").trim());
   const decide = (state, decision) => {
     const remark = (remarks[state] || "").trim();
-    if (!perOffer && decision === "rejected" && !remark) { setBad(state); return; }
-    if (perOffer && !allCommented(state)) { setBad(state); return; }
-    const forState = perOffer ? Object.fromEntries(offersIn(state).map((o) => [o._id, comments[o._id].trim()])) : undefined;
-    onDecide(state, decision, remark, forState);
+    if (decision === "rejected" && !remark) { setBad(state); return; }
+    onDecide(state, decision, remark);
   };
   return (
     <div className="flex flex-col divide-y divide-gray-200 border border-gray-200 rounded-md bg-white">
@@ -53,50 +44,16 @@ const StateList = ({ campaign, kind, decidable, busy, onDecide }) => {
             )}
             {decidable && a?.status === "pending" && (
               <div className="flex flex-col gap-2">
-                {perOffer ? (
-                  <>
-                    {offersIn(s).map((o) => {
-                      const missing = bad === s && !(comments[o._id] || "").trim();
-                      return (
-                        <label key={o._id} className="flex flex-col gap-1">
-                          <span className="text-sm"><span className="font-medium">{offerLabel(o)}</span> <span className="text-red-500">*</span></span>
-                          <textarea
-                            rows={2}
-                            maxLength={1000}
-                            className={`${inputStyle} ${missing ? "border-red-500" : ""}`}
-                            placeholder={o.bmComment?.text ? `Previous comment: ${o.bmComment.text}` : "Comment on this offer (required)"}
-                            value={comments[o._id] || ""}
-                            onChange={(e) => { setComments({ ...comments, [o._id]: e.target.value }); setBad(""); }}
-                          />
-                        </label>
-                      );
-                    })}
-                    <input
-                      className={inputStyle}
-                      placeholder="Overall remark for the state (optional)"
-                      value={remarks[s] || ""}
-                      onChange={(e) => setRemarks({ ...remarks, [s]: e.target.value })}
-                    />
-                    {!allCommented(s) && (
-                      <p className={`text-sm ${bad === s ? "text-red-500" : "text-gray-500"}`}>
-                        Comment on every offer in {s} to approve or reject ({offersIn(s).filter((o) => (comments[o._id] || "").trim()).length} of {offersIn(s).length} done).
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <input
-                      className={`${inputStyle} ${bad === s ? "border-red-500" : ""}`}
-                      placeholder="Remark (required to reject)"
-                      value={remarks[s] || ""}
-                      onChange={(e) => { setRemarks({ ...remarks, [s]: e.target.value }); setBad(""); }}
-                    />
-                    {bad === s && <p className="text-red-500 text-sm">A remark is required to reject {s}.</p>}
-                  </>
-                )}
+                <input
+                  className={`${inputStyle} ${bad === s ? "border-red-500" : ""}`}
+                  placeholder="Remark (required to reject)"
+                  value={remarks[s] || ""}
+                  onChange={(e) => { setRemarks({ ...remarks, [s]: e.target.value }); setBad(""); }}
+                />
+                {bad === s && <p className="text-red-500 text-sm">A remark is required to reject {s}.</p>}
                 <div className="flex gap-2">
-                  <button type="button" disabled={busy || (perOffer && !allCommented(s))} onClick={() => decide(s, "approved")} className="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-md py-2 cursor-pointer disabled:opacity-50">Approve</button>
-                  <button type="button" disabled={busy || (perOffer && !allCommented(s))} onClick={() => decide(s, "rejected")} className="flex-1 bg-red-500 hover:bg-red-600 text-white rounded-md py-2 cursor-pointer disabled:opacity-50">Reject</button>
+                  <button type="button" disabled={busy} onClick={() => decide(s, "approved")} className="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-md py-2 cursor-pointer disabled:opacity-50">Approve</button>
+                  <button type="button" disabled={busy} onClick={() => decide(s, "rejected")} className="flex-1 bg-red-500 hover:bg-red-600 text-white rounded-md py-2 cursor-pointer disabled:opacity-50">Reject</button>
                 </div>
               </div>
             )}
@@ -128,6 +85,7 @@ const LinkProgress = ({ campaign, field, label }) => {
  * campaign: full campaign from GET /:id. onChanged(message): reload after an action.
  * saveLinks(): saves link edits typed in the offers table first (returns false if that failed).
  */
+// Brand Manager offer decisions are made in the offers table (OfferStateDecision), not here.
 const ActionPanel = ({ campaign: c, onChanged, saveLinks }) => {
   const can = (a) => c.permissions?.actions?.includes(a);
   const { user } = useAuth();
@@ -199,10 +157,9 @@ const ActionPanel = ({ campaign: c, onChanged, saveLinks }) => {
     await decl.finish(collected);
     setDecl(null);
   };
-  // comments: { offerId: text } for offer decisions (Brand Manager); undefined for artwork
-  const decideWithDeclaration = (action, kind) => (state, decision, remark, comments) => {
-    if (decision !== "approved") return run(action, { state, decision, remark, comments });
-    openDeclaration(kind, [state], (col) => run(action, { state, decision, remark, comments, declaration: { accepted: col[state] } }));
+  const decideWithDeclaration = (action, kind) => (state, decision, remark) => {
+    if (decision !== "approved") return run(action, { state, decision, remark });
+    openDeclaration(kind, [state], (col) => run(action, { state, decision, remark, declaration: { accepted: col[state] } }));
   };
 
   const approvedCount = (kind) => states.filter((s) => ((kind === "offers" ? c.approvals : c.contentApprovals) || {})[s]?.status === "approved").length;
@@ -231,9 +188,9 @@ const ActionPanel = ({ campaign: c, onChanged, saveLinks }) => {
     </>;
   } else if (can("decideOffers")) {
     body = <>
-      <p>Approve or reject each state&apos;s offers (see the offers table below). {approvedCount("offers")} of {states.length} states approved; the campaign moves on once every state is approved.</p>
-      <StateList campaign={c} kind="offers" decidable busy={busy} onDecide={decideWithDeclaration("decideOffers", "bm_review")} />
-      <p className="text-gray-500 text-sm">Comment on every offer of a state first. Approving then asks you to confirm the Brand Manager declaration.</p>
+      <p>Approve or reject each state&apos;s offers in the offers table below. {approvedCount("offers")} of {states.length} states approved; the campaign moves on once every state is approved.</p>
+      <StateList campaign={c} kind="offers" />
+      <p className="text-gray-500 text-sm">Comment on every offer of a state, then use Approve / Reject under that state&apos;s offers. Approving asks you to confirm the Brand Manager declaration.</p>
     </>;
   } else if (can("assign")) {
     body = <>
