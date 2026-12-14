@@ -4,7 +4,7 @@ import Modal from "./Modal";
 import Button from "../common/Button";
 import { addOffer, updateOffer } from "../../api/campaignsV2Api";
 import { getCatalog, getFeatures, getSettings, getZones, getLanguages } from "../../api/mastersApi";
-import { MAX_ITEMS, MAX_FEATURES, MIN_PRICE_DIGITS, MAX_PRICE_DIGITS, fmtINR, fmtMonth, validPrice, PRICE_TYPES, priceRequired } from "../../utils/campaignV2Flow";
+import { MAX_ITEMS, MAX_FEATURES, MIN_PRICE_DIGITS, MAX_PRICE_DIGITS, fmtINR, fmtMonth, validPrice, PRICE_TYPES, PRICE_TYPE_HELP, priceRequired } from "../../utils/campaignV2Flow";
 
 const inputStyle = "border rounded-md px-3 py-2 focus:border-blue-300 focus:outline-0 w-full bg-white disabled:bg-gray-100";
 const blankItem = () => ({ brand: "", model: "", hp: "", type: "", offerPrice: "", priceType: "", features: [], details: "" });
@@ -41,8 +41,8 @@ const validate = (d) => {
     if (!it.hp) e[k("hp")] = "HP is required";
     if (!it.type) e[k("type")] = "Offer type is required";
     if (!it.offerPrice && priceRequired(it.type)) e[k("offerPrice")] = `Offer price is required for a ${it.type}`;
-    else if (it.offerPrice && !validPrice(it.offerPrice)) e[k("offerPrice")] = `Enter ${MIN_PRICE_DIGITS}–${MAX_PRICE_DIGITS} digits (₹1,00,000 or more)`;
-    if (it.offerPrice && !it.priceType) e[k("priceType")] = "Choose On Road or Ex-Showroom";
+    else if (it.offerPrice && priceRequired(it.type) && !validPrice(it.offerPrice)) e[k("offerPrice")] = `Enter ${MIN_PRICE_DIGITS}–${MAX_PRICE_DIGITS} digits (₹1,00,000 or more)`;
+    if (priceRequired(it.type) && !it.priceType) e[k("priceType")] = "Choose On Road or Ex-Showroom";
     if (it.features.length < 1 || it.features.length > MAX_FEATURES) e[k("features")] = `Select 1 to ${MAX_FEATURES} features`;
     if (!it.details.trim()) e[k("details")] = "Offer details are required";
   });
@@ -331,12 +331,12 @@ const OfferV2Modal = ({ campaign, offer, readOnly = false, onClose, onSaved }) =
                   </label>
                   {priceInput(i, "offerPrice", "Offer Price (₹)")}
                   <label className="flex flex-col gap-1">
-                    <Label required={!!it.offerPrice}>Price Type</Label>
+                    <Label required={priceRequired(it.type)}>Price Type</Label>
                     <select disabled={readOnly} className={`${inputStyle} ${errClass(k("priceType"))}`} value={it.priceType} onChange={(e) => setField(i, "priceType", e.target.value)}>
                       <option value="">Select</option>
-                      {PRICE_TYPES.map((o) => <option key={o} value={o}>{o}</option>)}
+                      {PRICE_TYPES.map((o) => <option key={o} value={o}>{o} ({PRICE_TYPE_HELP[o]})</option>)}
                     </select>
-                    <FieldError k={k("priceType")} />
+                    {errors[k("priceType")] ? <FieldError k={k("priceType")} /> : it.priceType && <span className="text-gray-500 text-xs">{PRICE_TYPE_HELP[it.priceType]}</span>}
                   </label>
                 </div>
 

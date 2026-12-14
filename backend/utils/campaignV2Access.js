@@ -9,7 +9,7 @@ import Setting from '../models/Setting.js';
 import CatalogBrand from '../models/CatalogBrand.js'; // Campaigns v2 brand/model list (not the old Master Data)
 import CatalogModel from '../models/CatalogModel.js';
 import OfferFeature from '../models/OfferFeature.js';
-import { ROLE, MAX_ITEMS, MAX_FEATURES, PRICE_TYPES, validPrice, priceRequired } from '../constants/campaignV2Workflow.js';
+import { ROLE, MAX_ITEMS, MAX_FEATURES, PRICE_TYPES, validPrice, anyPrice, priceRequired } from '../constants/campaignV2Workflow.js';
 
 export const ADMINS = [ROLE.ADMIN, ROLE.MASTER_ADMIN];
 export const MM_ADMIN = [ROLE.MM, ...ADMINS];
@@ -207,16 +207,18 @@ export const validateOffer = async (body, campaign) => {
     if (!item.type) err(`items.${i}.type`, `Offer type is required${n}`);
     else if (offerTypes.length && !offerTypes.includes(item.type)) err(`items.${i}.type`, `Offer type "${item.type}" is not in Settings${n}`);
 
-    // Offer price: required for Special Combo / Special Price offers, optional for the others;
-    // 6–9 digits when entered, and then its price type is required
+    // Offer price and price type: both required for Special Combo / Special Price offers (price 6–9 digits);
+    // optional for the other types, where an entered price only has to be a whole number
     const price = raw?.offerPrice;
     const hasPrice = !(price === undefined || price === null || price === '');
-    if (!hasPrice && priceRequired(item.type)) err(`items.${i}.offerPrice`, `Offer price is required for a ${item.type}${n}`);
-    else if (hasPrice && !validPrice(price)) err(`items.${i}.offerPrice`, `Offer price must be 6–9 digits${n}`);
+    const required = priceRequired(item.type);
+    if (!hasPrice && required) err(`items.${i}.offerPrice`, `Offer price is required for a ${item.type}${n}`);
+    else if (hasPrice && required && !validPrice(price)) err(`items.${i}.offerPrice`, `Offer price must be 6–9 digits${n}`);
+    else if (hasPrice && !anyPrice(price)) err(`items.${i}.offerPrice`, `Offer price must be a whole number${n}`);
     else if (hasPrice) item.offerPrice = Number(price);
     const priceType = typeof raw?.priceType === 'string' ? raw.priceType.trim() : '';
     if (priceType && !PRICE_TYPES.includes(priceType)) err(`items.${i}.priceType`, `Price type must be ${PRICE_TYPES.join(' or ')}${n}`);
-    else if (hasPrice && !priceType) err(`items.${i}.priceType`, `Choose On Road or Ex-Showroom for the offer price${n}`);
+    else if (required && !priceType) err(`items.${i}.priceType`, `Choose On Road or Ex-Showroom for the offer price${n}`);
     else if (priceType) item.priceType = priceType;
 
     const featureIds = Array.isArray(raw?.features) ? raw.features.map(String) : [];

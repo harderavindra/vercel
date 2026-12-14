@@ -91,11 +91,16 @@ export const fmtDateTime = (d) =>
 
 export const MAX_ITEMS = 2;
 export const MAX_FEATURES = 3;
-// What the offer price is (same as backend PRICE_TYPES); required when an offer price is entered
+// What the offer price is (same as backend PRICE_TYPES); required with the price for PRICE_REQUIRED_TYPES
 export const PRICE_TYPES = ["On Road", "Ex-Showroom"];
+export const PRICE_TYPE_HELP = {
+  "On Road": "RTO registration and insurance included in price",
+  "Ex-Showroom": "RTO registration and insurance not included in price",
+};
 export const MIN_PRICE_DIGITS = 6;
 export const MAX_PRICE_DIGITS = 9;
-// Offer types whose offer price is required (same as backend PRICE_REQUIRED_TYPES); others may leave it blank
+// Offer types whose offer price (6–9 digits) and price type are required (same as backend PRICE_REQUIRED_TYPES);
+// other types may leave both blank, and a price they enter is not checked
 export const PRICE_REQUIRED_TYPES = ["Special Combo Offer", "Special Price Offer"];
 export const priceRequired = (type) => PRICE_REQUIRED_TYPES.includes(type);
 // A model's exact HP (Masters → Brand & Model)

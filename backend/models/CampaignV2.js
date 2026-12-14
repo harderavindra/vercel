@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { STATUS_KEYS, MAX_ITEMS, MAX_FEATURES, MONTH_PATTERN, validPrice, PRICE_TYPES } from '../constants/campaignV2Workflow.js';
+import { STATUS_KEYS, MAX_ITEMS, MAX_FEATURES, MONTH_PATTERN, validPrice, anyPrice, PRICE_TYPES } from '../constants/campaignV2Workflow.js';
 
 // Campaigns v2: a NEW module next to the old Campaign model (collection 'campaigns_v2').
 const { ObjectId } = mongoose.Schema.Types;
@@ -16,7 +16,8 @@ const ItemSchema = new mongoose.Schema(
     modelHp: { type: Number }, // snapshot of the model's exact HP (Masters → Brand & Model), if set
     hp: { type: String, trim: true },
     type: { type: String, trim: true }, // offer type (Settings → offerTypes)
-    offerPrice: { type: Number, validate: { validator: (v) => v == null || validPrice(v), message: 'Offer price must be 6–9 digits' } },
+    // 6–9 digits for Special Combo / Special Price offers (checked in validateOffer); any whole number for the others
+    offerPrice: { type: Number, validate: { validator: (v) => v == null || anyPrice(v), message: 'Offer price must be a whole number' } },
     priceType: { type: String, trim: true, enum: { values: PRICE_TYPES, message: 'Price type must be On Road or Ex-Showroom' } },
     // No longer entered (replaced by priceType); kept so older offers still read
     crossingPrice: { type: Number, validate: { validator: (v) => v == null || validPrice(v), message: 'Crossing price must be 6–9 digits' } },

@@ -73,7 +73,9 @@ check('4 features in a section', errorsOf(new CampaignV2({ title: 'T', zone: 'Z'
 const modelA = new mongoose.Types.ObjectId(); const modelB = new mongoose.Types.ObjectId();
 check('same brand, different models → allowed', errorsOf(new CampaignV2({ title: 'T', zone: 'Z', month: '2026-10', offers: [{ serial: 1, state: 'S', items: [{ ...item, model: modelA }, { ...item, model: modelB }] }] })), []);
 check('same model twice in one offer', errorsOf(new CampaignV2({ title: 'T', zone: 'Z', month: '2026-10', offers: [{ serial: 1, state: 'S', items: [{ ...item, model: modelA }, { ...item, model: modelA }] }] })), ['Each brand section of an offer must be a different model']);
-check('price with 5 digits', errorsOf(new CampaignV2({ title: 'T', zone: 'Z', month: '2026-10', offers: [{ serial: 1, state: 'S', items: [{ ...item, offerPrice: 99999 }] }] })), ['Offer price must be 6–9 digits']);
+// 6–9 digits is checked per offer type in validateOffer; the model only needs a whole number
+check('price with 5 digits (model)', errorsOf(new CampaignV2({ title: 'T', zone: 'Z', month: '2026-10', offers: [{ serial: 1, state: 'S', items: [{ ...item, offerPrice: 99999 }] }] })), []);
+check('price not a whole number', errorsOf(new CampaignV2({ title: 'T', zone: 'Z', month: '2026-10', offers: [{ serial: 1, state: 'S', items: [{ ...item, offerPrice: 12.5 }] }] })), ['Offer price must be a whole number']);
 check('bad status value', errorsOf(new CampaignV2({ title: 'T', zone: 'Z', month: '2026-10', status: 'done' })).length, 1);
 
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll checks passed');

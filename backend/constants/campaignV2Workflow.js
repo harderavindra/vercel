@@ -75,10 +75,11 @@ export const MAX_ITEMS = 2;    // brand sections per offer
 export const MAX_FEATURES = 3; // features per brand section
 export const MIN_PRICE_DIGITS = 6;
 export const MAX_PRICE_DIGITS = 9;
-// What the offer price is (required when an offer price is entered)
+// What the offer price is: On Road = RTO registration and insurance included; Ex-Showroom = not included
 export const PRICE_TYPES = ['On Road', 'Ex-Showroom'];
-// Offer types whose offer price is required (6–9 digits). Other types (Special Finance Offer,
-// Special Features Campaign) may leave it blank. Names as in Settings → Offer Types.
+// Offer types whose offer price is required (6–9 digits) along with its price type. Other types
+// (Special Finance Offer, Special Features Campaign) may leave both blank, and a price they enter
+// is not checked beyond being a whole number (anyPrice). Names as in Settings → Offer Types.
 export const PRICE_REQUIRED_TYPES = ['Special Combo Offer', 'Special Price Offer'];
 export const priceRequired = (type) => PRICE_REQUIRED_TYPES.includes(type);
 // A model's exact HP (Masters → Brand & Model), optional
@@ -136,6 +137,10 @@ export const offerCode = (zone, month, serial) =>
 export const validPrice = (v) =>
   (typeof v === 'number' || typeof v === 'string') &&
   new RegExp(`^[1-9]\\d{${MIN_PRICE_DIGITS - 1},${MAX_PRICE_DIGITS - 1}}$`).test(String(v).trim());
+
+/** Any whole rupee amount up to 9 digits (offer types whose price is optional). */
+export const anyPrice = (v) =>
+  (typeof v === 'number' || typeof v === 'string') && /^\d{1,9}$/.test(String(v).trim());
 
 /** States that have offers in the campaign, in first-offer order. */
 export const campaignStates = (campaign) => [...new Set((campaign?.offers || []).map((o) => o.state).filter(Boolean))];
