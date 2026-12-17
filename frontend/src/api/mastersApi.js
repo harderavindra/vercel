@@ -176,12 +176,6 @@ export const deleteFeature = async (id) => {
 };
 
 // ---- Email status (admin) ----
-// Admin: Campaigns v2 email alerts { switches, paused, recipients: { BM, ZMM, MSM }, alerts: [{ key, title, status, perState, to, cc }] }
-export const getEmailAlerts = async () => {
-  const response = await axios.get(`${API_baseURL}/email-alerts`, { withCredentials: true });
-  return response.data;
-};
-
 export const getEmailStatus = async () => {
   const response = await axios.get(`${API_baseURL}/email-status`, { withCredentials: true });
   return response.data; // { paused }

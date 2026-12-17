@@ -13,7 +13,6 @@ import {
 } from '../controllers/catalogController.js';
 import { getFeatures, createFeature, updateFeatureText, deleteFeature } from '../controllers/featureController.js';
 import { emailPaused, checkEmailLogin } from '../utils/emailService.js';
-import { describeMailAlerts } from '../utils/notifyCampaignV2.js';
 
 const router = express.Router();
 
@@ -28,16 +27,6 @@ router.get('/health', (req, res) => {
 router.get('/email-status', requireRole(...ADMIN_ROLES), async (req, res) => {
   if (emailPaused()) return res.json({ paused: true });
   res.json({ paused: false, login: await checkEmailLogin() });
-});
-
-// Admin: Campaigns v2 email alerts (To / CC) and who they reach (Masters → Email alerts, read-only)
-router.get('/email-alerts', requireRole(...ADMIN_ROLES), async (req, res) => {
-  try {
-    res.json({ ...(await describeMailAlerts()), paused: emailPaused() });
-  } catch (err) {
-    console.error('email-alerts:', err.message);
-    res.status(500).json({ message: 'Could not load the email alerts' });
-  }
 });
 
 // Settings lists (hpSegments, offerTypes, agencyStatuses)
