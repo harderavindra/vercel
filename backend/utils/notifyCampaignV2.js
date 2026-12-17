@@ -69,6 +69,9 @@ const BM = ROLE.BM;
 const ZMM = ROLE.ZMM;
 const MSM = ROLE.MM;
 
+// Always copied (CC) on every campaign email, on top of each alert's own To / CC.
+export const ALWAYS_CC = ['Marathe.nachiket@mahindra.com'];
+
 // Keyed by WORKFLOW step. Steps without a row (agency status change) send no email.
 // perState: the step is decided one state at a time, so the email names only that state (and any remark).
 export const MAIL_ALERTS = {
@@ -112,6 +115,8 @@ export const buildAlert = async (campaign, workflowKey, note = '', remark = '') 
   let cc = (await emails(alert.cc)).filter((e) => !to.includes(e));
   if (!to.length) [to, cc] = [cc, []];
   if (!to.length) return null;
+  const have = new Set([...to, ...cc].map((e) => e.toLowerCase()));
+  cc = [...cc, ...ALWAYS_CC.filter((e) => !have.has(e.toLowerCase()))];
 
   const rows = [
     ['Campaign title', campaign.title],
