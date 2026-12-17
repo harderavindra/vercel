@@ -83,6 +83,24 @@ export const MAIL_ALERTS = {
   assignSecond:   { title: 'Landing Page Shared and Campaign Completed', line: 'The Landing Page link has been shared and the Campaign is completed.', status: 'Landing Page shared', to: [HANDED_TO], cc: [MSM, BM] },
 };
 
+/**
+ * For the admin page Masters → Email alerts (read-only): each alert's To / CC and the active users
+ * behind each role. Zonal managers come with their zone (only the campaign's zone gets the email).
+ */
+export const describeMailAlerts = async () => {
+  const users = await User.find({ role: { $in: [BM, ZMM, MSM] }, ...ACTIVE }, 'firstName lastName email role zone').sort({ firstName: 1 }).lean();
+  const pick = (role) => users.filter((u) => u.role === role)
+    .map((u) => ({ name: [u.firstName, u.lastName].filter(Boolean).join(' '), email: u.email || '', zone: u.zone || '' }));
+  return {
+    switches: { notify: notificationsEnabled(), mail: mailEnabled() },
+    recipients: { BM: pick(BM), ZMM: pick(ZMM), MSM: pick(MSM) },
+    alerts: Object.entries(MAIL_ALERTS).map(([key, a]) => {
+      const ref = (r) => ({ [BM]: 'BM', [ZMM]: 'ZMM', [MSM]: 'MSM', [AGENCY]: 'AGENCY', [HANDED_TO]: 'HANDED_TO' }[r]);
+      return { key, title: a.title, status: a.status, perState: !!a.perState, to: a.to.map(ref), cc: a.cc.map(ref) };
+    }),
+  };
+};
+
 const emailHtml = ({ title, line }, rows, link) => `
   <div style="font-family: Arial, sans-serif; padding: 20px; background: #f9f9f9;">
     <div style="max-width: 600px; margin: auto; background: #ffffff; border-radius: 8px; padding: 24px;">

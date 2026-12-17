@@ -8,6 +8,7 @@ const MASTERS_TABS = [
   { to: "/masters/zones", label: "Zones & States" },
   { to: "/masters/brands", label: "Brand & Model" },
   { to: "/masters/features", label: "Offer Features" },
+  { to: "/masters/email-alerts", label: "Email Alerts" },
 ];
 
 const MastersTabs = () => (

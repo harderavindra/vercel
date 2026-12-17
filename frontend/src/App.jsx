@@ -34,6 +34,7 @@ import LanguagesPage from "./pages/masters/LanguagesPage";
 import ZonesPage from "./pages/masters/ZonesPage";
 import BrandsPage from "./pages/masters/BrandsPage";
 import FeaturesPage from "./pages/masters/FeaturesPage";
+import EmailAlertsPage from "./pages/masters/EmailAlertsPage";
 import CampaignsV2ListPage from "./pages/campaignsV2/CampaignsV2ListPage";
 import CampaignV2DetailPage from "./pages/campaignsV2/CampaignV2DetailPage";
 
@@ -90,6 +91,7 @@ const App = () => {
                             <Route path="/masters/zones" element={<ZonesPage />} />
                             <Route path="/masters/brands" element={<BrandsPage />} />
                             <Route path="/masters/features" element={<FeaturesPage />} />
+                            <Route path="/masters/email-alerts" element={<EmailAlertsPage />} />
 
                             <Route path="/user/:id" element={<UserDetailPage />} />
 
