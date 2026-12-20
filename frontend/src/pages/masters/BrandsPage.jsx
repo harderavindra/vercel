@@ -5,6 +5,7 @@ import { hasAccess } from "../../utils/permissions";
 import {
   getCatalog, createBrand, renameBrand, deleteBrand,
   createModel, renameModel, deleteModel, setModelHpSegments, setModelExactHp, getSettings, importCatalog,
+  listBrandManagers, setBrandManager,
 } from "../../api/mastersApi";
 import Button from "../../components/common/Button";
 import ChipRow from "../../components/masters/ChipRow";
@@ -12,6 +13,7 @@ import MastersTabs from "../../components/masters/MastersTabs";
 import RenameForm from "../../components/masters/RenameForm";
 import ModelHpForm from "../../components/masters/ModelHpForm";
 import ModelExactHpForm from "../../components/masters/ModelExactHpForm";
+import BrandManagerTable from "../../components/masters/BrandManagerTable";
 
 const ADMIN_ROLES = ["admin", "master_admin"];
 
@@ -40,6 +42,11 @@ const BrandsPage = () => {
   const [renamingBrand, setRenamingBrand] = useState(false);
   const [hpOptions, setHpOptions] = useState([]); // Settings → HP Segments
   const [notice, setNotice] = useState("");
+  const [managers, setManagers] = useState([]); // active Brand Managers (admins only)
+
+  useEffect(() => {
+    if (canEdit) listBrandManagers().then(setManagers).catch(() => setManagers([]));
+  }, [canEdit]);
 
   useEffect(() => {
     if (user) getSettings().then((s) => setHpOptions(s.hpSegments || [])).catch(() => setHpOptions([]));
@@ -130,6 +137,13 @@ const BrandsPage = () => {
   const handleRenameBrand = async (name) => {
     const ok = await run(() => renameBrand(brand._id, name), "Failed to rename brand");
     if (ok) setRenamingBrand(false);
+  };
+
+  const handleBrandManager = async (b, userId) => {
+    setNotice("");
+    const ok = await run(() => setBrandManager(b._id, userId), "Failed to save the Brand Manager");
+    const name = managers.find((m) => m._id === userId)?.name;
+    if (ok) setNotice(name ? `${b.name}: Brand Manager is ${name}.` : `${b.name}: Brand Manager removed.`);
   };
 
   // ---- Models ----
@@ -235,6 +249,10 @@ const BrandsPage = () => {
                 <RenameButton label={brand.name} onClick={() => setRenamingBrand(true)} />
               ))}
             </ChipRow>
+          )}
+
+          {product && product.brands.length > 0 && (
+            <BrandManagerTable brands={product.brands} managers={managers} canEdit={canEdit} busy={saving} onChange={handleBrandManager} />
           )}
 
           {brand ? (

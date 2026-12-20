@@ -9,7 +9,7 @@ import {
 } from '../controllers/zoneController.js';
 import {
   getCatalog, importCatalog, createBrand, renameBrand, deleteBrand,
-  createModel, renameModel, deleteModel, setModelHpSegments, setModelExactHp,
+  createModel, renameModel, deleteModel, setModelHpSegments, setModelExactHp, listBrandManagers, setBrandManager,
 } from '../controllers/catalogController.js';
 import { getFeatures, createFeature, updateFeatureText, deleteFeature } from '../controllers/featureController.js';
 import { emailPaused, checkEmailLogin } from '../utils/emailService.js';
@@ -60,6 +60,8 @@ router.put('/models/:id', requireRole(...ADMIN_ROLES), renameModel);
 router.delete('/models/:id', requireRole(...ADMIN_ROLES), deleteModel);
 router.put('/models/:id/hp', requireRole(...ADMIN_ROLES), setModelHpSegments);
 router.put('/models/:id/exact-hp', requireRole(...ADMIN_ROLES), setModelExactHp);
+router.get('/brand-managers', requireRole(...ADMIN_ROLES), listBrandManagers);
+router.put('/brands/:id/manager', requireRole(...ADMIN_ROLES), setBrandManager);
 
 // Offer Features (per model; text per language code)
 router.get('/features', getFeatures);

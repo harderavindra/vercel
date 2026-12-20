@@ -2,7 +2,7 @@
 import writeXlsxFile from 'write-excel-file/node';
 import Language from '../models/Language.js';
 import { fmtMonth, zoneCode } from '../constants/campaignV2Workflow.js';
-import { HttpError, sendError, loadCampaign } from '../utils/campaignV2Access.js';
+import { HttpError, sendError, loadCampaign, visibleOffers } from '../utils/campaignV2Access.js';
 
 // Serif font, khaki header, thin black borders, centred wrapped text (as in the client's sheet)
 const base = { fontFamily: 'Times New Roman', fontSize: 12, borderStyle: 'thin', borderColor: '#000000', align: 'center', alignVertical: 'center', wrap: true };
@@ -55,7 +55,7 @@ export const downloadCampaignExcel = async (req, res) => {
     const languages = new Map((await Language.find({}, 'code name').lean()).map((l) => [l.code, l.name]));
 
     const rows = [COLUMNS.map(([h]) => head(h))];
-    campaign.offers.forEach((o) => o.items.forEach((it) => {
+    visibleOffers(campaign, req.user).forEach((o) => o.items.forEach((it) => { // a Brand Manager: only their brands
       rows.push([
         text(o.code),
         text(o.state),

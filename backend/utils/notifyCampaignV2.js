@@ -12,6 +12,7 @@ import User from '../models/User.js';
 import NotificationV2 from '../models/NotificationV2.js';
 import { sendEmail } from './emailService.js';
 import { WORKFLOW, AGENCY, HANDED_TO, ROLE, fmtMonth, campaignStates } from '../constants/campaignV2Workflow.js';
+import { brandManagerMap, campaignManagers } from './campaignV2Brands.js';
 
 export const notificationsEnabled = () => process.env.NOTIFY_V2_ENABLED === 'true';
 export const mailEnabled = () => notificationsEnabled() && process.env.MAIL_V2_ENABLED === 'true';
@@ -33,15 +34,20 @@ export const campaignLabel = (c) => `${c.title} (${c.zone} · ${fmtMonth(c.month
 /**
  * Role refs → active users:
  *   zonal_marketing_manager: that role AND zone == campaign.zone
- *   other live roles (brand_manager, marketing_manager, admin, master_admin): every active user with the role
+ *   brand_manager: the Brand Managers mapped to the brands of the campaign's offers (only `state`'s offers when given)
+ *   other live roles (marketing_manager, admin, master_admin): every active user with the role
  *   AGENCY: campaign.agency   HANDED_TO: campaign.handedTo
  */
-const usersFor = async (campaign, refs) => {
+const usersFor = async (campaign, refs, state = '') => {
   if (!refs.length) return [];
   const or = [];
-  const roles = refs.filter((r) => r !== AGENCY && r !== HANDED_TO && r !== ROLE.ZMM);
+  const roles = refs.filter((r) => r !== AGENCY && r !== HANDED_TO && r !== ROLE.ZMM && r !== ROLE.BM);
   if (roles.length) or.push({ role: { $in: roles } });
   if (refs.includes(ROLE.ZMM)) or.push({ role: ROLE.ZMM, zone: campaign.zone });
+  if (refs.includes(ROLE.BM)) {
+    const managers = campaignManagers(campaign, await brandManagerMap(), state);
+    if (managers.length) or.push({ role: ROLE.BM, _id: { $in: managers } });
+  }
   const ids = [];
   if (refs.includes(AGENCY) && campaign.agency) ids.push(idOf(campaign.agency));
   if (refs.includes(HANDED_TO)) ids.push(...(campaign.handedTo || []).map(idOf));
@@ -51,7 +57,7 @@ const usersFor = async (campaign, refs) => {
 };
 
 /** Who gets the in-app notification for a step. */
-export const resolveRecipients = (campaign, workflowKey) => usersFor(campaign, WORKFLOW[workflowKey]?.mail || []);
+export const resolveRecipients = (campaign, workflowKey, state = '') => usersFor(campaign, WORKFLOW[workflowKey]?.mail || [], state);
 
 /** Text of the in-app notification (like the prototype's mail body). */
 export const buildBody = (campaign, event, actor, note, remark) => {
@@ -109,7 +115,8 @@ const emailHtml = ({ title, line }, rows, link) => `
 export const buildAlert = async (campaign, workflowKey, note = '', remark = '') => {
   const alert = MAIL_ALERTS[workflowKey];
   if (!alert) return null;
-  const emails = async (refs) => (await usersFor(campaign, refs)).map((u) => u.email).filter(Boolean);
+  // per-state alerts go to the Brand Managers of that state's offers only
+  const emails = async (refs) => (await usersFor(campaign, refs, alert.perState ? note : '')).map((u) => u.email).filter(Boolean);
   let to = await emails(alert.to);
   // someone named in both stays in To; with nobody in To, the CC people get it directly
   let cc = (await emails(alert.cc)).filter((e) => !to.includes(e));
@@ -140,7 +147,7 @@ export const buildAlert = async (campaign, workflowKey, note = '', remark = '') 
 const storeInApp = async (campaign, workflowKey, actor, note, remark) => {
   const event = WORKFLOW[workflowKey]?.event;
   if (!event) return 0;
-  const recipients = (await resolveRecipients(campaign, workflowKey)).filter((u) => idOf(u) !== idOf(actor?.userId));
+  const recipients = (await resolveRecipients(campaign, workflowKey, MAIL_ALERTS[workflowKey]?.perState ? note : '')).filter((u) => idOf(u) !== idOf(actor?.userId));
   if (!recipients.length) return 0;
   const body = buildBody(campaign, event, actor, note, remark);
   await NotificationV2.insertMany(recipients.map((u) => ({ user: u._id, campaign: campaign._id, event, body })));

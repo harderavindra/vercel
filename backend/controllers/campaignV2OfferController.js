@@ -5,6 +5,7 @@ import {
   HttpError, sendError, loadCampaign, assertCanEditOffers, assertZmmOfZone, unapproveStates,
   findOffer, validateOffer, isUnderReview, addHistory,
 } from '../utils/campaignV2Access.js';
+import { brandManagerMap, stateOutcome } from '../utils/campaignV2Brands.js';
 
 const clean = (v) => (typeof v === 'string' ? v.trim() : '');
 const offerJson = (campaign, offer) => ({ ...offer.toJSON({ flattenMaps: true }), campaignStatus: campaign.status });
@@ -37,6 +38,7 @@ export const updateOffer = async (req, res) => {
     assertCanEditOffers(campaign, req.user, { offerState: oldState, newState: fields.state });
 
     offer.set(fields);
+    offer.bmReviews = []; // a changed offer needs its Brand Manager(s) to decide it again
     if (isUnderReview(campaign)) {
       // The state stays with the Brand Manager; the edit is in the history for them to see
       addHistory(campaign, req.user, 'Offer edited during review', { note: `${offer.code} · ${fields.state}` });
@@ -67,6 +69,13 @@ export const removeOffer = async (req, res) => {
     if (!campaign.offers.some((o) => o.state === state)) campaign.approvals.delete(state);
     if (reviewing) {
       addHistory(campaign, req.user, 'Offer removed during review', { note: `${code} · ${state}` });
+      // The remaining offers of the state may now all be decided by their Brand Managers
+      const rest = campaign.offers.filter((o) => o.state === state);
+      const decision = campaign.approvals.get(state);
+      if (rest.length && decision?.status === 'pending') {
+        const outcome = stateOutcome(rest, await brandManagerMap());
+        if (outcome !== 'pending') campaign.approvals.set(state, { ...decision.toObject(), status: outcome });
+      }
       // Removing the last waiting state's offers can finish the review (every remaining state decided)
       campaign.status = statusAfter('offers', campaign, campaign.approvals);
     }

@@ -12,6 +12,7 @@ import ModelCategory from '../models/ModelCategory.js'; // read-only (importCata
 import CampaignV2 from '../models/CampaignV2.js';
 import OfferFeature from '../models/OfferFeature.js';
 import Setting from '../models/Setting.js';
+import User from '../models/User.js';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRegex = (name) => ({ $regex: `^${escapeRegex(name)}$`, $options: 'i' });
@@ -33,7 +34,7 @@ export const getCatalog = async (req, res) => {
   try {
     const [products, brands, models] = await Promise.all([
       CatalogProduct.find({}, 'name').sort({ _id: 1 }).lean(),
-      CatalogBrand.find({}, 'name product').sort({ _id: 1 }).lean(),
+      CatalogBrand.find({}, 'name product brandManager').populate('brandManager', 'firstName lastName').sort({ _id: 1 }).lean(),
       CatalogModel.find({}, 'name brand hpSegments hp').sort({ _id: 1 }).lean(),
     ]);
 
@@ -47,7 +48,11 @@ export const getCatalog = async (req, res) => {
     for (const b of brands) {
       const key = String(b.product);
       if (!brandsByProduct.has(key)) brandsByProduct.set(key, []);
-      brandsByProduct.get(key).push({ _id: b._id, name: b.name, models: modelsByBrand.get(String(b._id)) || [] });
+      const bm = b.brandManager;
+      brandsByProduct.get(key).push({
+        _id: b._id, name: b.name, models: modelsByBrand.get(String(b._id)) || [],
+        brandManager: bm ? { _id: bm._id, name: [bm.firstName, bm.lastName].filter(Boolean).join(' ') } : null,
+      });
     }
 
     res.status(200).json(
@@ -231,6 +236,40 @@ export const deleteModel = async (req, res) => {
     res.status(200).json({ message: 'Model deleted', _id: model._id });
   } catch (error) {
     handleError(res, error, 'Failed to delete model');
+  }
+};
+
+// GET /api/masters/brand-managers → active Brand Managers [{ _id, name }] for the brand mapping (admins)
+export const listBrandManagers = async (req, res) => {
+  try {
+    const users = await User.find({ role: 'brand_manager', status: { $ne: 'inactive' } }, 'firstName lastName').sort({ firstName: 1 }).lean();
+    res.status(200).json(users.map((u) => ({ _id: u._id, name: [u.firstName, u.lastName].filter(Boolean).join(' ') })));
+  } catch (error) {
+    handleError(res, error, 'Failed to fetch Brand Managers');
+  }
+};
+
+// PUT /api/masters/brands/:id/manager  body: { userId | null }  (null: no Brand Manager)
+// That Brand Manager then sees and approves this brand's campaign offers.
+export const setBrandManager = async (req, res) => {
+  const userId = req.body?.userId || null;
+  if (userId && !mongoose.Types.ObjectId.isValid(userId)) return res.status(400).json({ message: 'Invalid user' });
+  try {
+    const brand = await CatalogBrand.findById(req.params.id);
+    if (!brand) return res.status(404).json({ message: 'Brand not found' });
+    let manager = null;
+    if (userId) {
+      manager = await User.findOne({ _id: userId, role: 'brand_manager', status: { $ne: 'inactive' } }, 'firstName lastName').lean();
+      if (!manager) return res.status(400).json({ message: 'Choose an active Brand Manager' });
+    }
+    brand.brandManager = manager?._id || null;
+    await brand.save();
+    res.status(200).json({
+      _id: brand._id, name: brand.name,
+      brandManager: manager ? { _id: manager._id, name: [manager.firstName, manager.lastName].filter(Boolean).join(' ') } : null,
+    });
+  } catch (error) {
+    handleError(res, error, 'Failed to save the Brand Manager');
   }
 };
 

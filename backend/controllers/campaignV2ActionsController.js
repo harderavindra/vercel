@@ -12,8 +12,9 @@ import {
   MAX_COMMENT_LENGTH,
 } from '../constants/campaignV2Workflow.js';
 import {
-  HttpError, sendError, loadCampaign, assertZmmOfZone, loadAgencyUsers, isUrl, isId,
+  HttpError, sendError, loadCampaign, assertZmmOfZone, loadAgencyUsers, isUrl, isId, visibleOffers,
 } from '../utils/campaignV2Access.js';
+import { brandManagerMap, ownsOffer, reviewOf, stateOutcome, unmappedBrandNames } from '../utils/campaignV2Brands.js';
 import { permissionsFor } from './campaignV2Controller.js';
 import { notifyCampaignV2 } from '../utils/notifyCampaignV2.js';
 import DeclarationV2 from '../models/DeclarationV2.js';
@@ -82,10 +83,9 @@ const requireDeclarations = (kind, states, accepted) => {
   }
 };
 
-// Brand Manager: body.comments = { offerId: text }, required for every offer of the state being decided.
-// → $set paths (offers.$[cN].bmComment) + arrayFilters for the guarded update.
-const offerCommentUpdates = (campaign, user, state, decision, comments) => {
-  const offers = campaign.offers.filter((o) => o.state === state);
+// Brand Manager: body.comments = { offerId: text }, required for each of their offers in the state being decided.
+// → $set paths (offers.$[cN].bmComment and .bmReviews with this user's decision) + arrayFilters for the guarded update.
+const offerCommentUpdates = (offers, user, state, decision, comments) => {
   const text = (o) => clean(comments?.[String(o._id)]);
   const missing = offers.filter((o) => !text(o));
   if (missing.length) {
@@ -96,11 +96,15 @@ const offerCommentUpdates = (campaign, user, state, decision, comments) => {
   const set = {};
   const arrayFilters = [];
   const at = new Date();
+  const reviews = new Map();
   offers.forEach((o, i) => {
+    const r = [...(o.bmReviews || []).filter((x) => String(x.by) !== String(user.userId)), { by: user.userId, decision, at }];
+    reviews.set(String(o._id), r);
     set[`offers.$[c${i}].bmComment`] = { text: text(o), decision, by: user.userId, at };
+    set[`offers.$[c${i}].bmReviews`] = r;
     arrayFilters.push({ [`c${i}._id`]: o._id });
   });
-  return { set, arrayFilters };
+  return { set, arrayFilters, reviews };
 };
 
 const requireAllLinks = (campaign, field, label) => {
@@ -150,13 +154,21 @@ const declarationNote = (records) => {
 const HANDLERS = {
   // ZMM of the zone: send every not-yet-approved state to the Brand Manager
   // body.declarations = { [state]: { accepted: [item ids] } } for every state being sent
-  submit(campaign, user, body) {
+  async submit(campaign, user, body) {
     if (!campaign.offers.length) throw new HttpError(400, 'Add at least one offer first');
     const { approvals, sent } = resubmitStates(campaign, mapToObject(campaign.approvals));
+    // Every brand being sent needs a Brand Manager to review it
+    const unmapped = unmappedBrandNames(campaign.offers.filter((o) => sent.includes(o.state)), await brandManagerMap());
+    if (unmapped.length) {
+      throw new HttpError(400, `No Brand Manager is set for ${unmapped.join(', ')}. Ask an admin to choose one in Masters → Brand & Model.`);
+    }
     const accepted = Object.fromEntries(sent.map((s) => [s, body?.declarations?.[s]?.accepted]));
     requireDeclarations('zmm_submit', sent, accepted);
     return {
-      set: { approvals }, to: statusAfter('offers', campaign, approvals), note: sent.join(', '),
+      // a re-sent state starts a new review round: earlier Brand Manager decisions are cleared
+      set: { approvals, ...(sent.length ? { 'offers.$[sent].bmReviews': [] } : {}) },
+      arrayFilters: sent.length ? [{ 'sent.state': { $in: sent } }] : undefined,
+      to: statusAfter('offers', campaign, approvals), note: sent.join(', '),
       declare: { kind: 'zmm_submit', decision: 'submitted', accepted },
     };
   },
@@ -164,10 +176,20 @@ const HANDLERS = {
   // Brand Manager: approve or reject one state's offers, with a comment on each of its offers
   // (body.comments = { offerId: text }). Approving also needs body.declaration = { accepted: [item ids] };
   // the state remark is optional.
-  decideOffers(campaign, user, body) {
+  // Each Brand Manager decides only their brands' offers; the state is approved once every Brand Manager
+  // of its offers has approved, and rejected as soon as one rejects (stateOutcome).
+  async decideOffers(campaign, user, body) {
     const r = decideState(campaign, user, mapToObject(campaign.approvals), body, { remarkToReject: false });
-    const comments = offerCommentUpdates(campaign, user, r.state, r.decision, body?.comments);
+    const owned = campaign.offers.filter((o) => o.state === r.state && ownsOffer(o, user));
+    if (!owned.length) throw new HttpError(403, `None of the ${r.state} offers are for your brands`);
+    // only offers this Brand Manager hasn't decided in this round (an edited offer comes back undecided)
+    const mine = owned.filter((o) => !reviewOf(o, user.userId));
+    if (!mine.length) throw new HttpError(409, `You have already decided your ${r.state} offers`);
+    const comments = offerCommentUpdates(mine, user, r.state, r.decision, body?.comments);
     const declare = approvalDeclaration('bm_review', r, body);
+    const stateOffers = campaign.offers.filter((o) => o.state === r.state)
+      .map((o) => ({ items: o.items, bmReviews: comments.reviews.get(String(o._id)) || o.bmReviews }));
+    r.approvals[r.state].status = stateOutcome(stateOffers, await brandManagerMap());
     return {
       declare,
       set: { approvals: r.approvals, ...comments.set },
@@ -250,6 +272,7 @@ const HANDLERS = {
 
 const respond = (res, campaign, user, message) => {
   const json = campaign.toJSON({ flattenMaps: true });
+  json.offers = visibleOffers(json, user); // a Brand Manager: only their brands' offers
   res.status(200).json({
     message,
     status: campaign.status,

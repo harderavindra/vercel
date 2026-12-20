@@ -403,7 +403,16 @@ const CampaignV2DetailPage = () => {
                             )}
                           </div>
                         ))}
-                        {perms.actions?.includes("decideOffers") && approvals[o.state]?.status === "pending" ? (
+                        {o.bmReviews?.length > 0 && (
+                          <div className="flex flex-wrap gap-1 text-xs">
+                            {o.bmReviews.map((r, j) => (
+                              <span key={j} className={`border rounded-full px-2 py-0.5 ${r.decision === "approved" ? "bg-green-50 text-green-700 border-green-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                {r.decision === "approved" ? "Approved" : "Rejected"} by {userName(r.by) || "Brand Manager"}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {perms.myPendingStates?.includes(o.state) && !o.bmReviews?.some((r) => (r.by?._id || r.by) === user?._id) ? (
                           <label className="flex flex-col gap-1 text-sm">
                             <span className="font-medium">Brand Manager comment <span className="text-red-500">*</span></span>
                             <textarea
@@ -444,7 +453,7 @@ const CampaignV2DetailPage = () => {
                       </div>
                     </td>
                   </tr>
-                  {rows[k + 1]?.o.state !== o.state && perms.actions?.includes("decideOffers") && approvals[o.state]?.status === "pending" && (
+                  {rows[k + 1]?.o.state !== o.state && perms.myPendingStates?.includes(o.state) && (
                     <tr className="border-b-2 border-gray-300">
                       <td colSpan={8} className="p-3">
                         <OfferStateDecision campaign={campaign} state={o.state} comments={offerComments} onChanged={onChanged} />

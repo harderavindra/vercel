@@ -188,7 +188,7 @@ const ActionPanel = ({ campaign: c, onChanged, saveLinks }) => {
     </>;
   } else if (can("decideOffers")) {
     body = <>
-      <p>Approve or reject each state&apos;s offers in the offers table below. {approvedCount("offers")} of {states.length} states approved; the campaign moves on once every state is approved.</p>
+      <p>Approve or reject the offers of your brands, state by state, in the offers table below. A state is approved once every Brand Manager of its offers has approved. {approvedCount("offers")} of {states.length} states approved.</p>
       <StateList campaign={c} kind="offers" />
       <p className="text-gray-500 text-sm">Comment on every offer of a state, then use Approve / Reject under that state&apos;s offers. Approving asks you to confirm the Brand Manager declaration.</p>
     </>;

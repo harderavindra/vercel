@@ -10,6 +10,7 @@ import CatalogBrand from '../models/CatalogBrand.js'; // Campaigns v2 brand/mode
 import CatalogModel from '../models/CatalogModel.js';
 import OfferFeature from '../models/OfferFeature.js';
 import { ROLE, MAX_ITEMS, MAX_FEATURES, PRICE_TYPES, validPrice, anyPrice, priceRequired } from '../constants/campaignV2Workflow.js';
+import { brandsOfManager, ownsOffer } from './campaignV2Brands.js';
 
 export const ADMINS = [ROLE.ADMIN, ROLE.MASTER_ADMIN];
 export const MM_ADMIN = [ROLE.MM, ...ADMINS];
@@ -40,13 +41,15 @@ export const sendError = (res, error, fallback) => {
   return res.status(500).json({ message: fallback });
 };
 
-/** authenticate only sets userId/role/email/name; campaigns also need the user's zone and status. */
+/** authenticate only sets userId/role/email/name; campaigns also need the user's zone and status,
+ *  and for a Brand Manager the brands mapped to them (req.user.brands, brand id strings). */
 export const loadCurrentUser = async (req, res, next) => {
   try {
     const u = await User.findById(req.user.userId).select('zone status role firstName lastName').lean();
     if (!u) return res.status(401).json({ message: 'User not found' });
     if (u.status === 'inactive') return res.status(403).json({ message: 'Your account is inactive' });
     req.user.zone = u.zone || '';
+    if (req.user.role === ROLE.BM) req.user.brands = await brandsOfManager(u._id);
     next();
   } catch (error) {
     sendError(res, error, 'Failed to load user');
@@ -62,14 +65,24 @@ export const visibilityFilter = (user) => {
   if (user.role === ROLE.AGENCY_ROLE) {
     return { $or: [{ agency: user.userId }, { handedTo: user.userId }] };
   }
-  return {}; // brand manager, marketing manager, admins, moderators: all campaigns
+  if (user.role === ROLE.BM) {
+    // A Brand Manager sees campaigns with offers for their brands; without brands they see nothing
+    const ids = (user.brands || []).map((id) => new mongoose.Types.ObjectId(id));
+    return ids.length ? { 'offers.items.brand': { $in: ids } } : { _id: null };
+  }
+  return {}; // marketing manager, admins, moderators: all campaigns
 };
+
+/** The offers this user may see: a Brand Manager only their brands' offers, everyone else all of them. */
+export const visibleOffers = (campaign, user) =>
+  (user.role === ROLE.BM ? campaign.offers.filter((o) => ownsOffer(o, user)) : campaign.offers);
 
 export const canSee = (campaign, user) => {
   if (user.role === ROLE.ZMM) return !!user.zone && campaign.zone === user.zone;
   if (user.role === ROLE.AGENCY_ROLE) {
     return sameId(campaign.agency, user.userId) || (campaign.handedTo || []).some((u) => sameId(u, user.userId));
   }
+  if (user.role === ROLE.BM) return campaign.offers.some((o) => ownsOffer(o, user));
   return true;
 };
 

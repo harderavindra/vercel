@@ -66,6 +66,17 @@ const OfferCommentSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// One Brand Manager's decision on an offer in the current review round (cleared when the state is resubmitted
+// or the offer is edited). An offer with brands of two Brand Managers gets one entry from each.
+const OfferReviewSchema = new mongoose.Schema(
+  {
+    by: { type: ObjectId, ref: 'User', required: true },
+    decision: { type: String, enum: ['approved', 'rejected'], required: true },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const OfferSchema = new mongoose.Schema({
   serial: { type: Number, required: true }, // from the 'offerV2' counter; unique within the campaign (checked below)
   code: { type: String, trim: true },       // e.g. Z1-OCT26-00012, fixed when the offer is created
@@ -84,6 +95,7 @@ const OfferSchema = new mongoose.Schema({
   creativeLink: { type: String, trim: true, default: '' },
   landingPage: { type: String, trim: true, default: '' },
   bmComment: { type: OfferCommentSchema, default: null }, // latest Brand Manager comment
+  bmReviews: { type: [OfferReviewSchema], default: [] },  // this round's Brand Manager decisions
 });
 
 // Per-state decision (offers by the Brand Manager, content by the Zonal Manager)

@@ -9,8 +9,9 @@ import {
   ROLE, STATUS, STATUS_KEYS, API_ACTIONS, API_ACTION_KEYS, ZONE_SCOPED_ACTIONS, MONTH_PATTERN, canDo, offerCode, campaignStates, currentMonth,
 } from '../constants/campaignV2Workflow.js';
 import {
-  HttpError, sendError, visibilityFilter, loadCampaign, assertZmmOfZone, addHistory, sameId, MM_ADMIN, ADMINS,
+  HttpError, sendError, visibilityFilter, visibleOffers, loadCampaign, assertZmmOfZone, addHistory, sameId, offerDecision, MM_ADMIN, ADMINS,
 } from '../utils/campaignV2Access.js';
+import { ownsOffer, reviewOf } from '../utils/campaignV2Brands.js';
 
 const clean = (v) => (typeof v === 'string' ? v.trim() : '');
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -46,15 +47,22 @@ const signProfilePics = async (json) => {
 /** What the current user may do on this campaign right now (the frontend uses it to show buttons). */
 export const permissionsFor = (campaign, user) => {
   const zmmOfZone = user.role === ROLE.ZMM && !!user.zone && user.zone === campaign.zone;
+  // Brand Manager: pending states that still have an offer of their brands they haven't decided this round
+  const myPendingStates = user.role === ROLE.BM && campaign.status === 'pending_offer_approval'
+    ? campaignStates(campaign).filter((s) => offerDecision(campaign, s) === 'pending'
+      && campaign.offers.some((o) => o.state === s && ownsOffer(o, user) && !reviewOf(o, user.userId)))
+    : [];
   // API action names (POST /:id/actions/:action) the user can run right now
   const actions = API_ACTION_KEYS.filter((a) => {
     if (!canDo(API_ACTIONS[a].gate, campaign, user)) return false;
+    if (a === 'decideOffers' && !myPendingStates.length) return false;
     // ZMM actions are limited to their own zone
     return !ZONE_SCOPED_ACTIONS.includes(a) || zmmOfZone;
   });
   const isAgency = sameId(campaign.agency, user.userId);
   return {
     actions,
+    myPendingStates,
     editCampaign: zmmOfZone && ['draft', 'offers_rejected'].includes(campaign.status),
     // editOffers: can edit / remove offers (while under review only offers of states not approved yet — see lockedStates)
     editOffers: zmmOfZone && ['draft', 'offers_rejected', 'pending_offer_approval'].includes(campaign.status),
@@ -100,7 +108,7 @@ export const listCampaigns = async (req, res) => {
       .lean({ flattenMaps: true });
 
     res.status(200).json(
-      campaigns.map((c) => ({
+      campaigns.map((c) => ({ ...c, offers: visibleOffers(c, req.user) })).map((c) => ({
         _id: c._id,
         title: c.title,
         description: c.description,
@@ -127,11 +135,12 @@ export const getCampaign = async (req, res) => {
   try {
     const campaign = await loadCampaign(req.params.id, req.user);
     await campaign.populate([
-      { path: 'createdBy agency handedTo history.by offers.artworkComments.by offers.artwork.uploadedBy offers.bmComment.by', select: `${USER_FIELDS} profilePic` },
+      { path: 'createdBy agency handedTo history.by offers.artworkComments.by offers.artwork.uploadedBy offers.bmComment.by offers.bmReviews.by', select: `${USER_FIELDS} profilePic` },
       { path: 'approvals.$*.by contentApprovals.$*.by', select: USER_FIELDS },
       { path: 'offers.items.features', select: 'text order' },
     ]);
     const json = campaign.toJSON({ flattenMaps: true });
+    if (req.user.role === ROLE.BM) json.offers = visibleOffers(json, req.user); // only their brands' offers
     await signProfilePics(json);
     res.status(200).json({ ...json, statusLabel: STATUS[json.status]?.label, permissions: permissionsFor(campaign, req.user) });
   } catch (error) {

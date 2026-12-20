@@ -5,8 +5,9 @@ import { useAuth } from "../../context/auth-context";
 import { ROLE_LABELS, fmtMonthLong, userName } from "../../utils/campaignV2Flow";
 
 // Brand Manager decision for one state, shown in the offers table below that state's offers.
-// comments: { offerId: text } typed in the offer rows. Approve / Reject turn on once every offer
-// of the state has a comment; approving asks for the Brand Manager declaration first.
+// A Brand Manager decides only their brands' offers; the state is approved once every Brand Manager
+// of its offers has approved. comments: { offerId: text } typed in the offer rows. Approve / Reject turn on
+// once each of their offers has a comment; approving asks for the Brand Manager declaration first.
 // The server checks all of this again.
 const OfferStateDecision = ({ campaign, state, comments, onChanged }) => {
   const { user } = useAuth();
@@ -15,7 +16,8 @@ const OfferStateDecision = ({ campaign, state, comments, onChanged }) => {
   const [error, setError] = useState("");
   const [decl, setDecl] = useState(null); // declaration text while the modal is open
 
-  const offers = campaign.offers.filter((o) => o.state === state);
+  // this Brand Manager's offers of the state still to decide (the server only sends their brands' offers)
+  const offers = campaign.offers.filter((o) => o.state === state && !o.bmReviews?.some((r) => (r.by?._id || r.by) === user?._id));
   const done = offers.filter((o) => (comments[o._id] || "").trim()).length;
   const ready = done === offers.length;
 
@@ -48,7 +50,7 @@ const OfferStateDecision = ({ campaign, state, comments, onChanged }) => {
   return (
     <div className="flex flex-col gap-2 bg-yellow-50 border border-yellow-200 rounded-md p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold">Brand Manager decision · {state}</span>
+        <span className="font-semibold">Your decision · {state}</span>
         <span className={`text-sm ${ready ? "text-green-700" : "text-gray-600"}`}>
           {done} of {offers.length} offer{offers.length === 1 ? "" : "s"} commented
         </span>

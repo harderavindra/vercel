@@ -176,6 +176,18 @@ export const deleteFeature = async (id) => {
 };
 
 // ---- Email status (admin) ----
+// Admin: active Brand Managers [{ _id, name }] for the brand mapping
+export const listBrandManagers = async () => {
+  const response = await axios.get(`${API_baseURL}/brand-managers`, { withCredentials: true });
+  return response.data;
+};
+
+// Admin: set (userId) or clear (null) a brand's Brand Manager
+export const setBrandManager = async (brandId, userId) => {
+  const response = await axios.put(`${API_baseURL}/brands/${brandId}/manager`, { userId }, { withCredentials: true });
+  return response.data;
+};
+
 export const getEmailStatus = async () => {
   const response = await axios.get(`${API_baseURL}/email-status`, { withCredentials: true });
   return response.data; // { paused }
