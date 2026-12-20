@@ -1,19 +1,16 @@
 import React from "react";
 
-// Brand → Brand Manager for one product category (Masters → Brand & Model).
+// Brand → Brand Manager for every campaign brand (Masters → Brand Managers).
 // A Brand Manager sees and approves only the campaign offers of their brands; a brand without one
 // can't be submitted in a campaign. Admins change it with the select (saved straight away).
-// brands: [{ _id, name, brandManager: { _id, name } | null }], managers: [{ _id, name }]
+// brands: [{ _id, name, product?, brandManager: { _id, name } | null }], managers: [{ _id, name }]
 const BrandManagerTable = ({ brands, managers, canEdit, busy, onChange }) => (
   <div className="flex flex-col gap-2">
-    <span className="font-semibold">Brand Managers</span>
-    <p className="text-sm text-gray-500">
-      Each Brand Manager sees and approves only the campaign offers of their brands. A brand without a Brand Manager can&apos;t be submitted in a campaign.
-    </p>
     <div className="overflow-x-auto">
       <table className="w-full max-w-2xl text-left border border-gray-200 text-sm">
         <thead className="bg-blue-100 border-b border-blue-400 text-blue-500">
           <tr>
+            <th className="p-3">Product</th>
             <th className="p-3">Brand</th>
             <th className="p-3">Brand Manager</th>
           </tr>
@@ -25,6 +22,7 @@ const BrandManagerTable = ({ brands, managers, canEdit, busy, onChange }) => (
             const listed = !current || managers.some((m) => m._id === current);
             return (
               <tr key={b._id} className="border-b border-gray-200">
+                <td className="p-3 text-gray-500">{b.product}</td>
                 <td className="p-3 font-medium">{b.name}</td>
                 <td className="p-3">
                   {canEdit ? (
