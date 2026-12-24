@@ -95,7 +95,8 @@ export const listCampaigns = async (req, res) => {
     const and = [];
     if (zone) and.push({ zone: String(zone) });
     if (status && STATUS_KEYS.includes(status)) and.push({ status });
-    if (month) and.push({ month: String(month) });
+    // month=YYYY-MM is one month; month=YYYY is the whole year
+    if (month) and.push(/^\d{4}$/.test(String(month)) ? { month: { $regex: `^${month}-` } } : { month: String(month) });
     if (q && String(q).trim()) {
       const rx = { $regex: escapeRegex(String(q).trim()), $options: 'i' };
       and.push({ $or: [{ title: rx }, { description: rx }, { 'offers.code': rx }, { zone: rx }] });

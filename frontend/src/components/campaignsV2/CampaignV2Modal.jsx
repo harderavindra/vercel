@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import MonthYearSelect from "./MonthYearSelect";
 import Modal from "./Modal";
 import Button from "../common/Button";
 import { createCampaign, updateCampaign, duplicateCampaign } from "../../api/campaignsV2Api";
@@ -94,7 +95,14 @@ const CampaignV2Modal = ({ user, mode = "create", campaign, onClose, onCreated }
           </label>
           <label className="flex flex-col gap-1 w-full">
             {label("Month", true)}
-            <input type="month" min={currentMonth()} className={`${inputStyle} ${errors.month || pastMonth ? "border-red-500" : ""}`} value={month} onChange={(e) => setMonth(e.target.value)} />
+            <MonthYearSelect
+              className={`${inputStyle} flex-1`}
+              invalid={errors.month || pastMonth}
+              minMonth={currentMonth()}
+              years={[0, 1, 2].map((n) => new Date().getFullYear() + n)}
+              value={month}
+              onChange={setMonth}
+            />
             {pastMonth && <span className="text-red-500 text-sm">Choose this month or a later month.</span>}
           </label>
         </div>

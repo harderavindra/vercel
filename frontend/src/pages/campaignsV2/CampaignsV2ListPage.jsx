@@ -8,6 +8,7 @@ import Button from "../../components/common/Button";
 import Pagination from "../../components/common/Pagination";
 import StatusPill from "../../components/campaignsV2/StatusPill";
 import CampaignV2Modal from "../../components/campaignsV2/CampaignV2Modal";
+import MonthYearSelect from "../../components/campaignsV2/MonthYearSelect";
 import { STATUS, ROLE, fmtMonth, fmtDateTime, userName, waitingOn, canCreateCampaign } from "../../utils/campaignV2Flow";
 import TrucadenceMark from "../../components/campaignsV2/TrucadenceMark";
 
@@ -90,7 +91,7 @@ const CampaignsV2ListPage = () => {
           <option value="">All zones</option>
           {zones.map((z) => <option key={z._id} value={z.name}>{z.name}</option>)}
         </select>
-        <input type="month" className={selectStyle} value={filters.month} onChange={(e) => setFilter("month", e.target.value)} aria-label="Month" />
+        <MonthYearSelect filter className={selectStyle} value={filters.month} onChange={(v) => setFilter("month", v)} />
         {filtered && (
           <button type="button" className="text-sm text-blue-600 hover:text-red-500 cursor-pointer" onClick={() => { setSearch(""); setFilters({ status: "", zone: "", month: "", q: "" }); }}>
             Clear filters
