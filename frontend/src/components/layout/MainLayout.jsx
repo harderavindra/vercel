@@ -8,7 +8,7 @@ import {
 import LogoImage from '../../assets/m-logo.svg';
 import LogoImagePro from '../../assets/marcom.svg'
 import Avatar from '../common/Avatar';
-import { snakeToCapitalCase } from '../../utils/convertCase';
+import { snakeToCapitalCase, roleLabel } from '../../utils/convertCase';
 import MegaPhoneIcon from '../../assets/megaphone_icon.svg';
 import { FiDatabase, FiTarget } from "react-icons/fi";
 
@@ -73,7 +73,7 @@ const MainLayout = () => {
 
                                 <div className={`flex flex-col leading-none font-semibold transition-opacity duration-300 ${expanded ? 'opacity-100 delay-300 visible' : 'opacity-0 delay-0 invisible'}`}>
                                     {user.firstName}
-                                    <p className='capitalize text-gray-400 line-clamp-1'>{snakeToCapitalCase(user?.role)}</p>
+                                    <p className='capitalize text-gray-400 line-clamp-1'>{roleLabel(user?.role)}</p>
                                     
                                 </div>
 
@@ -128,7 +128,7 @@ const MainLayout = () => {
 
                                 <div className={`flex flex-col leading-none font-semibold transition-opacity duration-300 `}>
                                     {user.firstName}
-                                    <p className='capitalize text-gray-400 line-clamp-1'>{snakeToCapitalCase(user?.role)}</p>
+                                    <p className='capitalize text-gray-400 line-clamp-1'>{roleLabel(user?.role)}</p>
                                 </div>
 
                             </NavLink>

@@ -6,7 +6,7 @@ import { FiCheck, FiEdit3 } from 'react-icons/fi';
 import InputText from '../components/common/InputText';
 import { motion } from "framer-motion";
 import StatusMessage from '../components/common/StatusMessage';
-import { snakeToCapitalCase } from '../utils/convertCase';
+import { snakeToCapitalCase, roleLabel } from "../utils/convertCase";
 import { DESIGNATIONS, ROLES } from "../utils/enums";
 import AdminResetPassword from '../components/user/AdminResetPassword';
 import { useAuth } from '../context/auth-context';
@@ -343,13 +343,13 @@ const UserDetails = () => {
                                             >
                                                 {
                                                     Object.values(ROLES).map(role => (
-                                                        <option value={role} key={role} >{snakeToCapitalCase(role)}</option>
+                                                        <option value={role} key={role} >{roleLabel(role)}</option>
 
                                                     ))
                                                 }
                                             </select>
                                         ) : (
-                                            <ViewText>{viewUser?.role ? snakeToCapitalCase(viewUser?.role) : ''}</ViewText>
+                                            <ViewText>{viewUser?.role ? roleLabel(viewUser?.role) : ''}</ViewText>
                                         )}
                                     </div>
                                     <div>

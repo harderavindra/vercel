@@ -16,7 +16,7 @@ const MM_ADMIN = [ROLE.MM, ROLE.ADMIN, ROLE.MASTER_ADMIN];
 export const ROLE_LABELS = {
   [ROLE.ZMM]: "Zonal Marketing Manager",
   [ROLE.BM]: "Brand Manager",
-  [ROLE.MM]: "Marketing Manager",
+  [ROLE.MM]: "Marketing Services",
   [ROLE.ADMIN]: "Admin",
   [ROLE.MASTER_ADMIN]: "Admin",
   [ROLE.AGENCY]: "Agency",

@@ -102,7 +102,7 @@ const StatusUpdater = ({ jobId, currentStatus, assignedTo, onUpdate }) => {
             }
         } else if (["marketing_manager", "admin", "zonal_marketing_manager"].includes(role)) {
             if (normalizedStatus === "artwork submitted") {
-                setMessage("Artwork submitted. Marketing Manager or Admin can now review and approve or reject it.");
+                setMessage("Artwork submitted. Marketing Services or Admin can now review and approve or reject it.");
             } else if (normalizedStatus === "ho approved") {
                 setMessage(" Artwork has been HO approved. You may to proceed further.");
             }else if (normalizedStatus === "artwork approved") {
@@ -114,7 +114,7 @@ const StatusUpdater = ({ jobId, currentStatus, assignedTo, onUpdate }) => {
             } 
 
             else {
-                setMessage("Artwork not submitted yet. Marketing Manager or Admin can only hold the job for now.");
+                setMessage("Artwork not submitted yet. Marketing Services or Admin can only hold the job for now.");
             }
         } else {
             setMessage("No available actions for your role at the current status.");

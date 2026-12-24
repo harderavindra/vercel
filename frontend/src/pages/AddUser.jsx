@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { getZones } from '../api/mastersApi';
 import { GENDER } from '../utils/enums'
-import { snakeToCapitalCase } from '../utils/convertCase';
+import { snakeToCapitalCase, roleLabel } from "../utils/convertCase";
 import Button from '../components/common/Button';
 import InputText from '../components/common/InputText';
 import { states, citySuggestions } from "../utils/constants";
@@ -283,7 +283,7 @@ const AddUser = () => {
                                 <option value="">Select Role</option>
 
                                         {Object.values(ROLES).map((role) => (
-                                            <option key={role} value={role}>{snakeToCapitalCase(role)}</option>
+                                            <option key={role} value={role}>{roleLabel(role)}</option>
                                         ))}
                                     </select>
                                 </div>

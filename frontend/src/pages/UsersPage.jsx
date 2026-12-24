@@ -7,6 +7,7 @@ import Pagination from '../components/common/Pagination';
 import SearchInput from '../components/user/SearchInput';
 import DropdownFilter from '../components/user/DropdownFilter';
 import { ROLES, DESIGNATIONS } from '../utils/enums'
+import { roleLabel } from '../utils/convertCase'
 import Button from '../components/common/Button';
 import { useLocation, useNavigate } from 'react-router-dom';
 import PageTitle from '../components/common/PageTitle';
@@ -80,7 +81,7 @@ const UsersPage = () => {
             <DropdownFilter
               options={{
                 label: 'Roles',
-                items: Object.entries(ROLES).map(([key, value]) => ({ value, label: key.replace('_', ' ') })),
+                items: Object.values(ROLES).map((value) => ({ value, label: roleLabel(value) })),
               }}
               value={role}
               onChange={(e) => setRole(e.target.value.toLowerCase())}

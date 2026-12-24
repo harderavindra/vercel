@@ -4,7 +4,7 @@ import Avatar from "../common/Avatar";
 import { FiCalendar, FiCamera, FiCheckSquare, FiClock, FiMail, FiPhone, FiUpload } from "react-icons/fi";
 import { formatDateTime } from "../../utils/formatDateTime";
 import DeleteUserButton from "../user/DeleteUserButton";
-import { snakeToCapitalCase } from "../../utils/convertCase";
+import { snakeToCapitalCase, roleLabel } from "../../utils/convertCase";
 import { hasAccess } from "../../utils/permissions";
 import { useAuth } from '../../context/auth-context';
 import axios from "axios";
@@ -167,7 +167,7 @@ const UserProfileCard = ({ user, refreshUser }) => {
                 }
 
                 <h2 className='text-lg font-bold'>{user.firstName} {user.lastName}</h2>
-                <p className='capitalize font-semibold text-lg text-blue-600'>{snakeToCapitalCase(user.role)}</p>
+                <p className='capitalize font-semibold text-lg text-blue-600'>{roleLabel(user.role)}</p>
                 <p className='capitalize font-semibold text-sm text-gray-400'>{snakeToCapitalCase(user.designation)}</p>
                 <p className='capitalize  text-base text-gray-400'>{user.location.city}{user.location.city ? ',' : ''}{user?.location?.state}</p>
 
