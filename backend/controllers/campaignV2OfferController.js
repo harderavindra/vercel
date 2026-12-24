@@ -1,11 +1,11 @@
 // Campaigns v2: offers inside a campaign, their artwork, artwork comments and links.
 import { allocateSerials } from '../utils/allocateSerials.js';
-import { offerCode, statusAfter } from '../constants/campaignV2Workflow.js';
+import { offerCode } from '../constants/campaignV2Workflow.js';
 import {
   HttpError, sendError, loadCampaign, assertCanEditOffers, assertZmmOfZone, unapproveStates,
   findOffer, validateOffer, isUnderReview, addHistory,
 } from '../utils/campaignV2Access.js';
-import { brandManagerMap, stateOutcome } from '../utils/campaignV2Brands.js';
+import { brandManagerMap, recheckOfferApprovals } from '../utils/campaignV2Brands.js';
 
 const clean = (v) => (typeof v === 'string' ? v.trim() : '');
 const offerJson = (campaign, offer) => ({ ...offer.toJSON({ flattenMaps: true }), campaignStatus: campaign.status });
@@ -69,15 +69,9 @@ export const removeOffer = async (req, res) => {
     if (!campaign.offers.some((o) => o.state === state)) campaign.approvals.delete(state);
     if (reviewing) {
       addHistory(campaign, req.user, 'Offer removed during review', { note: `${code} · ${state}` });
-      // The remaining offers of the state may now all be decided by their Brand Managers
-      const rest = campaign.offers.filter((o) => o.state === state);
-      const decision = campaign.approvals.get(state);
-      if (rest.length && decision?.status === 'pending') {
-        const outcome = stateOutcome(rest, await brandManagerMap());
-        if (outcome !== 'pending') campaign.approvals.set(state, { ...decision.toObject(), status: outcome });
-      }
-      // Removing the last waiting state's offers can finish the review (every remaining state decided)
-      campaign.status = statusAfter('offers', campaign, campaign.approvals);
+      // The remaining offers may now all be decided by their Brand Managers, and removing the last
+      // waiting state's offers can finish the review (every remaining state decided)
+      recheckOfferApprovals(campaign, await brandManagerMap());
     }
     await campaign.save();
     res.status(200).json({ message: 'Offer removed', _id: req.params.offerId, campaignStatus: campaign.status });

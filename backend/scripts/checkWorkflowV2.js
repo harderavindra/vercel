@@ -7,6 +7,7 @@ import {
   STATUS, WORKFLOW, FLOW, MAX_ITEMS, MAX_FEATURES,
 } from '../constants/campaignV2Workflow.js';
 import CampaignV2 from '../models/CampaignV2.js';
+import { recheckOfferApprovals } from '../utils/campaignV2Brands.js';
 
 let failed = 0;
 const check = (label, actual, expected) => {
@@ -77,6 +78,26 @@ check('same model twice in one offer', errorsOf(new CampaignV2({ title: 'T', zon
 check('price with 5 digits (model)', errorsOf(new CampaignV2({ title: 'T', zone: 'Z', month: '2026-10', offers: [{ serial: 1, state: 'S', items: [{ ...item, offerPrice: 99999 }] }] })), []);
 check('price not a whole number', errorsOf(new CampaignV2({ title: 'T', zone: 'Z', month: '2026-10', offers: [{ serial: 1, state: 'S', items: [{ ...item, offerPrice: 12.5 }] }] })), ['Offer price must be a whole number']);
 check('bad status value', errorsOf(new CampaignV2({ title: 'T', zone: 'Z', month: '2026-10', status: 'done' })).length, 1);
+
+
+// ---- recheckOfferApprovals (Brand Manager of a brand changed after the decisions) ----
+{
+  const [brandA, brandB, bmX, bmY, bmZ] = ['bA', 'bB', 'uX', 'uY', 'uZ'];
+  const make = () => ({
+    status: 'pending_offer_approval',
+    approvals: { AP: { status: 'pending' } },
+    offers: [
+      { state: 'AP', items: [{ brand: brandA }], bmReviews: [{ by: bmX, decision: 'approved' }] },
+      { state: 'AP', items: [{ brand: brandB }], bmReviews: [{ by: bmY, decision: 'approved' }] },
+    ],
+  });
+  let c = make();
+  check('recheck: B mapped to someone else → still waiting', [recheckOfferApprovals(c, new Map([[brandA, bmX], [brandB, bmZ]])), c.status], [[], 'pending_offer_approval']);
+  c = make();
+  check('recheck: B now mapped to its approver → approved', [recheckOfferApprovals(c, new Map([[brandA, bmX], [brandB, bmY]])), c.status], [[{ state: 'AP', outcome: 'approved' }], 'offers_approved']);
+  c = { ...make(), status: 'assigned' };
+  check('recheck: not under review → untouched', [recheckOfferApprovals(c, new Map([[brandA, bmX], [brandB, bmY]])), c.status], [[], 'assigned']);
+}
 
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll checks passed');
 process.exit(failed ? 1 : 0);

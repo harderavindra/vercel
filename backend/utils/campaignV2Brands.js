@@ -3,7 +3,7 @@
 // A Brand Manager sees and decides only the offers whose brand sections include one of their brands.
 // An offer whose two brand sections belong to two Brand Managers needs both of them to approve it.
 import CatalogBrand from '../models/CatalogBrand.js';
-import { ROLE } from '../constants/campaignV2Workflow.js';
+import { ROLE, campaignStates, statusAfter } from '../constants/campaignV2Workflow.js';
 
 const idStr = (v) => String(v?._id ?? v);
 
@@ -47,3 +47,29 @@ export const stateOutcome = (stateOffers, map) => {
 /** Brand Managers of the campaign's offers (only the given state's offers when state is set). */
 export const campaignManagers = (campaign, map, state = '') =>
   [...new Set((campaign.offers || []).filter((o) => !state || o.state === state).flatMap((o) => offerOwners(o, map)))];
+
+/**
+ * Re-work out the offer decision of every state still waiting for Brand Managers, with the given
+ * brand → Brand Manager map, and the campaign status from that (only while it is under review).
+ * Needed when the waiting is over without anyone deciding: an offer removed, or a brand's Brand
+ * Manager changed to someone who already approved it. Changes `campaign` in place (Mongoose Map or
+ * plain object) and returns the states that got decided: [{ state, outcome }].
+ */
+export const recheckOfferApprovals = (campaign, map) => {
+  if (campaign.status !== 'pending_offer_approval') return [];
+  const isMap = campaign.approvals instanceof Map;
+  const get = (s) => (isMap ? campaign.approvals.get(s) : campaign.approvals?.[s]);
+  const decided = [];
+  for (const state of campaignStates(campaign)) {
+    const entry = get(state);
+    if (entry?.status !== 'pending') continue;
+    const outcome = stateOutcome(campaign.offers.filter((o) => o.state === state), map);
+    if (outcome === 'pending') continue;
+    const next = { ...(entry.toObject ? entry.toObject() : entry), status: outcome };
+    if (isMap) campaign.approvals.set(state, next);
+    else campaign.approvals[state] = next;
+    decided.push({ state, outcome });
+  }
+  campaign.status = statusAfter('offers', campaign, campaign.approvals);
+  return decided;
+};

@@ -13,6 +13,9 @@ import CampaignV2 from '../models/CampaignV2.js';
 import OfferFeature from '../models/OfferFeature.js';
 import Setting from '../models/Setting.js';
 import User from '../models/User.js';
+import { brandManagerMap, recheckOfferApprovals } from '../utils/campaignV2Brands.js';
+import { addHistory } from '../utils/campaignV2Access.js';
+import notifyCampaignV2 from '../utils/notifyCampaignV2.js';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRegex = (name) => ({ $regex: `^${escapeRegex(name)}$`, $options: 'i' });
@@ -249,6 +252,32 @@ export const listBrandManagers = async (req, res) => {
   }
 };
 
+// Campaigns under offer review with this brand's offers: the new Brand Manager may already have approved
+// them (or the old one's approval stops counting), so re-work out each waiting state's decision.
+// Never fails the mapping change: a campaign that can't be updated is logged and left for its next decision.
+const recheckCampaignsOfBrand = async (brand, user) => {
+  const campaigns = await CampaignV2.find({ status: 'pending_offer_approval', 'offers.items.brand': brand._id });
+  if (!campaigns.length) return;
+  const map = await brandManagerMap();
+  for (const campaign of campaigns) {
+    try {
+      const decided = recheckOfferApprovals(campaign, map);
+      if (!decided.length) continue;
+      for (const { state, outcome } of decided) {
+        addHistory(campaign, user, outcome === 'approved' ? 'Offers approved' : 'Offers rejected',
+          { note: `${state} (Brand Manager of ${brand.name} changed)` });
+      }
+      await campaign.save();
+      if (campaign.status !== 'pending_offer_approval') {
+        const key = campaign.status === 'offers_approved' ? 'approveOffers' : 'rejectOffers';
+        await notifyCampaignV2(campaign, key, user, decided.map((d) => d.state).join(', '));
+      }
+    } catch (error) {
+      console.error(`Re-checking offer approvals of campaign ${campaign._id} failed:`, error);
+    }
+  }
+};
+
 // PUT /api/masters/brands/:id/manager  body: { userId | null }  (null: no Brand Manager)
 // That Brand Manager then sees and approves this brand's campaign offers.
 export const setBrandManager = async (req, res) => {
@@ -264,6 +293,7 @@ export const setBrandManager = async (req, res) => {
     }
     brand.brandManager = manager?._id || null;
     await brand.save();
+    await recheckCampaignsOfBrand(brand, req.user);
     res.status(200).json({
       _id: brand._id, name: brand.name,
       brandManager: manager ? { _id: manager._id, name: [manager.firstName, manager.lastName].filter(Boolean).join(' ') } : null,
