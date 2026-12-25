@@ -15,6 +15,7 @@ import OfferV2Modal from "../../components/campaignsV2/OfferV2Modal";
 import ArtworkCell from "../../components/campaignsV2/ArtworkCell";
 import ActionPanel from "../../components/campaignsV2/ActionPanel";
 import OfferStateDecision from "../../components/campaignsV2/OfferStateDecision";
+import MobileLabel from "../../components/campaignsV2/MobileLabel";
 import CampaignV2Modal from "../../components/campaignsV2/CampaignV2Modal";
 import TrucadenceMark from "../../components/campaignsV2/TrucadenceMark";
 import { ROLE_LABELS, STATUS, fmtMonthLong, fmtINR, userName, eventStyle } from "../../utils/campaignV2Flow";
@@ -219,7 +220,7 @@ const CampaignV2DetailPage = () => {
   const states = [...new Set(campaign.offers.map((o) => o.state))];
 
   return (
-    <div className="p-4 sm:p-10 flex flex-col gap-6">
+    <div className="p-3 sm:p-10 flex flex-col gap-6">
       <div>
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center pb-4 gap-4">
           <PageTitle className="flex flex-wrap items-baseline gap-x-3"><TrucadenceMark /> <span>Campaign</span></PageTitle>
@@ -232,7 +233,7 @@ const CampaignV2DetailPage = () => {
 
       {/* Left: campaign info + next action. Right: history (same height, scrolls) */}
       <div className="grid gap-6 lg:grid-cols-2 items-stretch">
-        <div className={`${card} p-6 flex flex-col gap-5`}>
+        <div className={`${card} p-4 sm:p-6 flex flex-col gap-5`}>
           <div className="flex justify-between items-start gap-4">
             <div className="min-w-0">
               <h2 className="text-xl font-bold text-gray-800 break-words">{campaign.title}</h2>
@@ -324,7 +325,7 @@ const CampaignV2DetailPage = () => {
       </div>
 
       {/* Offers */}
-      <div className={`${card} p-6 flex flex-col gap-4`}>
+      <div className={`${card} p-4 sm:p-6 flex flex-col gap-4`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold text-lg">Offers ({campaign.offers.length})</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -353,8 +354,9 @@ const CampaignV2DetailPage = () => {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border border-gray-200 text-sm">
-              <thead className="bg-blue-100 border-b border-blue-400 text-blue-500">
+            {/* Phones: each offer is a stacked card (no header row); md and up: the table */}
+            <table className="block md:table w-full text-left md:border md:border-gray-200 text-sm">
+              <thead className="hidden md:table-header-group bg-blue-100 border-b border-blue-400 text-blue-500">
                 <tr>
                   <th className="p-3">Offer</th>
                   <th className="p-3">State</th>
@@ -366,24 +368,24 @@ const CampaignV2DetailPage = () => {
                   <th className="p-3" />
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="block md:table-row-group">
                 {/* Grouped by state (numbering stays as added); the Brand Manager decides each state below its offers */}
                 {states.flatMap((s) => campaign.offers.map((o, i) => ({ o, i })).filter(({ o }) => o.state === s)).map(({ o, i }, k, rows) => (
                   <React.Fragment key={o._id}>
-                  <tr className="border-b border-gray-200 align-top">
-                    <td className="p-3 whitespace-nowrap">
+                  <tr className="block md:table-row border md:border-0 md:border-b border-gray-200 rounded-md md:rounded-none mb-3 md:mb-0 overflow-hidden align-top">
+                    <td className="flex md:table-cell items-baseline gap-2 bg-gray-50 md:bg-transparent px-3 py-2 md:p-3 whitespace-nowrap">
                       <strong>{i + 1}</strong>
                       <div className="font-mono text-xs text-gray-600">{o.code}</div>
                     </td>
-                    <td className="p-3">
+                    <td className="block md:table-cell px-3 py-2 md:p-3">
                       <div className="font-semibold">{o.state}</div>
-                      <div className="flex flex-col gap-1 mt-1 text-xs text-gray-500">
+                      <div className="flex flex-row flex-wrap md:flex-col gap-x-4 gap-y-1 mt-1 text-xs text-gray-500">
                         <span>Offers: <StatusPill decision={approvals[o.state]?.status} /></span>
                         <span>Artwork: <StatusPill decision={contentApprovals[o.state]?.status} /></span>
                       </div>
                     </td>
-                    <td className="p-3">{o.languages.map(langName).join(", ")}</td>
-                    <td className="p-3">
+                    <td className="block md:table-cell px-3 py-2 md:p-3"><MobileLabel>Languages</MobileLabel>{o.languages.map(langName).join(", ")}</td>
+                    <td className="block md:table-cell px-3 py-2 md:p-3 border-t md:border-t-0 border-gray-100">
                       <div className="flex flex-col gap-3">
                         {o.items.map((it, i) => (
                           <div key={i} className={i > 0 ? "border-t border-gray-200 pt-3" : ""}>
@@ -431,7 +433,8 @@ const CampaignV2DetailPage = () => {
                         )}
                       </div>
                     </td>
-                    <td className="p-3">
+                    <td className="block md:table-cell px-3 py-2 md:p-3 border-t md:border-t-0 border-gray-100">
+                      <MobileLabel>Artwork</MobileLabel>
                       <ArtworkCell
                         campaignId={campaign._id}
                         offer={o}
@@ -440,10 +443,10 @@ const CampaignV2DetailPage = () => {
                         onChanged={onChanged}
                       />
                     </td>
-                    <td className={`p-3 ${linksField === "creativeLink" ? "min-w-72" : "max-w-56"}`}>{linkCell(o, "creativeLink")}</td>
-                    <td className={`p-3 ${linksField === "landingPage" ? "min-w-72" : "max-w-56"}`}>{linkCell(o, "landingPage")}</td>
-                    <td className="p-3 whitespace-nowrap text-right">
-                      <div className="flex flex-col items-end gap-1">
+                    <td className={`block md:table-cell px-3 py-2 md:p-3 ${linksField === "creativeLink" ? "md:min-w-72" : "md:max-w-56"}`}><MobileLabel>Creative link</MobileLabel>{linkCell(o, "creativeLink")}</td>
+                    <td className={`block md:table-cell px-3 py-2 md:p-3 ${linksField === "landingPage" ? "md:min-w-72" : "md:max-w-56"}`}><MobileLabel>Landing page</MobileLabel>{linkCell(o, "landingPage")}</td>
+                    <td className="block md:table-cell px-3 py-2 md:p-3 whitespace-nowrap md:text-right border-t md:border-t-0 border-gray-100">
+                      <div className="flex flex-row flex-wrap md:flex-col items-center md:items-end gap-x-4 gap-y-1">
                         <button type="button" className="text-blue-600 hover:text-red-500 cursor-pointer" onClick={() => { setNotice(""); setOfferModal({ offer: o, readOnly: !canEditOffer(o) }); }}>
                           {canEditOffer(o) ? "Edit" : "View"}
                         </button>
@@ -454,8 +457,8 @@ const CampaignV2DetailPage = () => {
                     </td>
                   </tr>
                   {rows[k + 1]?.o.state !== o.state && perms.myPendingStates?.includes(o.state) && (
-                    <tr className="border-b-2 border-gray-300">
-                      <td colSpan={8} className="p-3">
+                    <tr className="block md:table-row md:border-b-2 border-gray-300 mb-4 md:mb-0">
+                      <td colSpan={8} className="block md:table-cell md:p-3">
                         <OfferStateDecision campaign={campaign} state={o.state} comments={offerComments} onChanged={onChanged} />
                       </td>
                     </tr>

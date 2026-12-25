@@ -9,6 +9,7 @@ import Pagination from "../../components/common/Pagination";
 import StatusPill from "../../components/campaignsV2/StatusPill";
 import CampaignV2Modal from "../../components/campaignsV2/CampaignV2Modal";
 import MonthYearSelect from "../../components/campaignsV2/MonthYearSelect";
+import MobileLabel from "../../components/campaignsV2/MobileLabel";
 import { STATUS, ROLE, fmtMonth, fmtDateTime, userName, waitingOn, canCreateCampaign } from "../../utils/campaignV2Flow";
 import TrucadenceMark from "../../components/campaignsV2/TrucadenceMark";
 
@@ -53,7 +54,7 @@ const CampaignsV2ListPage = () => {
   const filtered = Object.values(filters).some(Boolean);
 
   return (
-    <div className="flex flex-col gap-6 p-4 sm:p-10">
+    <div className="flex flex-col gap-6 p-3 sm:p-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold flex flex-wrap items-baseline gap-x-3"><TrucadenceMark /> <span>Campaigns</span></h1>
@@ -66,23 +67,23 @@ const CampaignsV2ListPage = () => {
         )}
       </div>
 
-      <div className="flex flex-wrap gap-3 items-center">
-        <div className="relative">
+      <div className="grid grid-cols-2 gap-3 md:flex md:flex-wrap md:items-center">
+        <div className="relative col-span-2">
           <FiSearch className="absolute left-3 top-3 text-gray-400" />
           <input
-            className={`${selectStyle} pl-9 w-64`}
+            className={`${selectStyle} pl-9 w-full md:w-64`}
             placeholder="Search title or offer code"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search campaigns"
           />
         </div>
-        <select className={selectStyle} value={filters.status} onChange={(e) => setFilter("status", e.target.value)} aria-label="Status">
+        <select className={`${selectStyle} min-w-0`} value={filters.status} onChange={(e) => setFilter("status", e.target.value)} aria-label="Status">
           <option value="">All statuses</option>
           {Object.entries(STATUS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
         </select>
         <select
-          className={selectStyle}
+          className={`${selectStyle} min-w-0`}
           value={isZmm ? user.zone || "" : filters.zone}
           disabled={isZmm}
           onChange={(e) => setFilter("zone", e.target.value)}
@@ -91,17 +92,18 @@ const CampaignsV2ListPage = () => {
           <option value="">All zones</option>
           {zones.map((z) => <option key={z._id} value={z.name}>{z.name}</option>)}
         </select>
-        <MonthYearSelect filter className={selectStyle} value={filters.month} onChange={(v) => setFilter("month", v)} />
+        <div className="col-span-2"><MonthYearSelect filter className={`${selectStyle} min-w-0 flex-1 md:flex-none`} value={filters.month} onChange={(v) => setFilter("month", v)} /></div>
         {filtered && (
-          <button type="button" className="text-sm text-blue-600 hover:text-red-500 cursor-pointer" onClick={() => { setSearch(""); setFilters({ status: "", zone: "", month: "", q: "" }); }}>
+          <button type="button" className="col-span-2 justify-self-start text-sm text-blue-600 hover:text-red-500 cursor-pointer" onClick={() => { setSearch(""); setFilters({ status: "", zone: "", month: "", q: "" }); }}>
             Clear filters
           </button>
         )}
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left border border-gray-200 bg-white">
-          <thead className="bg-blue-100 border-b border-blue-400 text-blue-500">
+        {/* Phones: each campaign is a card (no header row); md and up: the table */}
+        <table className="block md:table w-full text-left md:border md:border-gray-200 md:bg-white">
+          <thead className="hidden md:table-header-group bg-blue-100 border-b border-blue-400 text-blue-500">
             <tr>
               <th className="p-3">Campaign</th>
               <th className="p-3">Zone · Month</th>
@@ -111,14 +113,14 @@ const CampaignsV2ListPage = () => {
               <th className="p-3">Updated</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="block md:table-row-group">
             {loading ? (
-              <tr><td colSpan="6" className="p-4 text-center text-gray-500">Loading campaigns...</td></tr>
+              <tr className="block md:table-row"><td colSpan="6" className="block md:table-cell p-4 text-center text-gray-500">Loading campaigns...</td></tr>
             ) : error ? (
-              <tr><td colSpan="6" className="p-4 text-center text-red-500">{error}</td></tr>
+              <tr className="block md:table-row"><td colSpan="6" className="block md:table-cell p-4 text-center text-red-500">{error}</td></tr>
             ) : rows.length === 0 ? (
-              <tr>
-                <td colSpan="6" className="p-4 text-center text-gray-500">
+              <tr className="block md:table-row">
+                <td colSpan="6" className="block md:table-cell p-4 text-center text-gray-500">
                   {filtered ? "No campaigns match these filters." : canCreateCampaign(user) ? "No campaigns yet. Use New campaign to start one." : "No campaigns yet."}
                 </td>
               </tr>
@@ -126,7 +128,7 @@ const CampaignsV2ListPage = () => {
               rows.map((c) => (
                 <tr
                   key={c._id}
-                  className="border-b border-gray-200 hover:bg-gray-50 align-top cursor-pointer"
+                  className="grid grid-cols-2 gap-x-3 gap-y-3 p-3 mb-3 bg-white border border-gray-200 rounded-md md:table-row md:p-0 md:mb-0 md:border-0 md:border-b md:rounded-none hover:bg-gray-50 align-top cursor-pointer"
                   onClick={(e) => {
                     // Clicking anywhere on the row opens the campaign (the title link still works on its own,
                     // and selecting text in the row does not navigate)
@@ -134,19 +136,23 @@ const CampaignsV2ListPage = () => {
                     navigate(`/campaigns-v2/${c._id}`);
                   }}
                 >
-                  <td className="p-3">
+                  <td className="col-span-2 flex justify-between items-start gap-3 md:table-cell md:p-3">
+                    <div className="min-w-0">
                     <Link to={`/campaigns-v2/${c._id}`} className="font-semibold hover:text-red-500">{c.title}</Link>
                     {c.description && <p className="text-gray-500 text-sm line-clamp-1">{c.description}</p>}
                     {c.createdBy && <p className="text-gray-400 text-xs">by {userName(c.createdBy)}</p>}
+                    </div>
+                    <span className="md:hidden shrink-0"><StatusPill status={c.status} /></span>
                   </td>
-                  <td className="p-3 whitespace-nowrap">{c.zone} · {fmtMonth(c.month)}</td>
-                  <td className="p-3">
+                  <td className="block md:table-cell md:p-3 md:whitespace-nowrap"><MobileLabel>Zone · Month</MobileLabel>{c.zone} · {fmtMonth(c.month)}</td>
+                  <td className="block md:table-cell md:p-3">
+                    <MobileLabel>Offers</MobileLabel>
                     {c.offerCount}
                     {c.states?.length > 0 && <p className="text-gray-500 text-xs">{c.states.join(", ")}</p>}
                   </td>
-                  <td className="p-3"><StatusPill status={c.status} /></td>
-                  <td className="p-3 text-sm">{waitingOn(c).join(", ") || "—"}</td>
-                  <td className="p-3 text-sm text-gray-500 whitespace-nowrap">{fmtDateTime(c.updatedAt)}</td>
+                  <td className="hidden md:table-cell md:p-3"><StatusPill status={c.status} /></td>
+                  <td className="block md:table-cell md:p-3 text-sm"><MobileLabel>Waiting on</MobileLabel>{waitingOn(c).join(", ") || "—"}</td>
+                  <td className="block md:table-cell md:p-3 text-sm text-gray-500 md:whitespace-nowrap"><MobileLabel>Updated</MobileLabel>{fmtDateTime(c.updatedAt)}</td>
                 </tr>
               ))
             )}
